@@ -11,6 +11,21 @@ if (isProd && (!env.JWT_SECRET || env.JWT_SECRET.startsWith('change-me'))) {
   throw new Error('JWT_SECRET must be set in production');
 }
 
+// The client ID is public (it is sent to the browser), so never accept a client secret here.
+function checkGoogleClientId(value = '') {
+  const v = value.trim();
+  if (!v) return '';
+  if (!v.endsWith('.apps.googleusercontent.com')) {
+    console.warn(
+      v.startsWith('GOCSPX-')
+        ? '[config] GOOGLE_CLIENT_ID contains a client SECRET (GOCSPX-...). Use the Client ID instead. Google sign-in is turned off.'
+        : '[config] GOOGLE_CLIENT_ID should end with .apps.googleusercontent.com. Google sign-in is turned off.',
+    );
+    return '';
+  }
+  return v;
+}
+
 export const config = {
   isProd,
   isTest: env.NODE_ENV === 'test' || !!env.VITEST,
@@ -31,7 +46,7 @@ export const config = {
   maybeThreshold: Number(env.MAYBE_CATEGORY_THRESHOLD || 0.72),
   reviewConfidence: Number(env.REVIEW_CONFIDENCE || 0.6),
 
-  googleClientId: env.GOOGLE_CLIENT_ID || '',
+  googleClientId: checkGoogleClientId(env.GOOGLE_CLIENT_ID),
   youtubeApiKey: env.YOUTUBE_API_KEY || '',
   githubToken: env.GITHUB_TOKEN || '',
 

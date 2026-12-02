@@ -8,6 +8,7 @@ import { CategoryChip, DeadlineChip } from './CategoryChip.jsx';
 import { SourceIcon } from './SourceIcon.jsx';
 import { useUi } from './UiContext.jsx';
 import { useToast } from './Toasts.jsx';
+import { useConfirm } from './ConfirmDialog.jsx';
 
 function NoteEditor({ item }) {
   const update = useUpdateItem();
@@ -42,6 +43,7 @@ export function ItemDetail({ id }) {
   const toast = useToast();
   const { data, isLoading, error } = useItem(id);
   const update = useUpdateItem();
+  const confirm = useConfirm();
   const item = data?.item;
 
   useEffect(() => {
@@ -80,7 +82,15 @@ export function ItemDetail({ id }) {
         </button>
         <button
           className="icon-btn"
-          onClick={() => window.confirm('Delete this item? This cannot be undone.') && ui.remove(item)}
+          onClick={async () => {
+            const ok = await confirm({
+              tone: 'danger',
+              title: 'Delete this item?',
+              message: `“${item.content.title || 'This item'}” will be removed from Sortbox. This can't be undone.`,
+              confirmLabel: 'Delete item',
+            });
+            if (ok) ui.remove(item);
+          }}
           aria-label="Delete item"
           title="Delete"
         >

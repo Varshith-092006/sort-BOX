@@ -4,7 +4,8 @@ export const SYSTEM_PROMPT = `You sort saved content for a student. You will get
 saved item and the user's existing categories. Reply with JSON only.
 
 Rules:
-- Pick the best existing category if one fits. Use its exact name.
+- Pick the best existing category if one fits. Use its exact name only,
+  without the area (e.g. "DevOps", not "learning / DevOps").
 - Only suggest a new category if none of the existing ones fit.
   A new category name must be 1-3 words, Title Case, general enough
   to hold more items later (e.g. "Kubernetes", not "Kubernetes Pod Tip").

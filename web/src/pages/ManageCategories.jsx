@@ -5,8 +5,10 @@ import { ArrowDown, ArrowUp, Check, GripVertical, Pencil, Plus, Trash2 } from 'l
 import { useCategories, useCategoryMutations } from '../features/hooks.js';
 import { AREAS } from '../lib/constants.js';
 import { useToast } from '../components/Toasts.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
 
 function CategoryRow({ c, areaList, onDropCategory, m, toast }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.name);
   const [over, setOver] = useState(false);
@@ -101,11 +103,16 @@ function CategoryRow({ c, areaList, onDropCategory, m, toast }) {
         className="icon-btn"
         title="Delete"
         aria-label={`Delete ${c.name}`}
-        onClick={() => {
-          const msg = c.itemCount
-            ? `Delete “${c.name}”? Its ${c.itemCount} item(s) will go to Needs review.`
-            : `Delete “${c.name}”?`;
-          if (window.confirm(msg)) m.remove.mutate(c.id, { onSuccess: () => toast.show(`Deleted ${c.name}`) });
+        onClick={async () => {
+          const ok = await confirm({
+            tone: 'danger',
+            title: `Delete “${c.name}”?`,
+            message: c.itemCount
+              ? `Nothing you saved is lost: its ${c.itemCount} item${c.itemCount > 1 ? 's' : ''} will move to Needs review so you can sort them again.`
+              : 'This category is empty, so nothing else changes.',
+            confirmLabel: 'Delete category',
+          });
+          if (ok) m.remove.mutate(c.id, { onSuccess: () => toast.show(`Deleted ${c.name}`) });
         }}
       >
         <Trash2 size={15} />
@@ -118,6 +125,7 @@ export function ManageCategories() {
   const { data } = useCategories();
   const m = useCategoryMutations();
   const toast = useToast();
+  const confirm = useConfirm();
   const [adding, setAdding] = useState(null); // area id
   const [newName, setNewName] = useState('');
 
@@ -127,8 +135,15 @@ export function ManageCategories() {
   const onDropCategory = (fromId, into) => {
     const from = all.find((c) => c.id === fromId);
     if (!from) return;
-    const ok = window.confirm(`Merge “${from.name}” into “${into.name}”? ${from.itemCount} item(s) will move, and “${from.name}” will be deleted.`);
-    if (ok) m.merge.mutate({ id: from.id, intoId: into.id }, { onSuccess: (r) => toast.show(`Merged. ${r.moved} item(s) moved to ${into.name}.`) });
+    confirm({
+      tone: 'merge',
+      title: `Merge “${from.name}” into “${into.name}”?`,
+      message: `Everything in ${from.name} moves into ${into.name}, then ${from.name} is removed.`,
+      details: [`${from.itemCount} item${from.itemCount === 1 ? '' : 's'} will move`, `${into.name} will have ${from.itemCount + into.itemCount}`],
+      confirmLabel: 'Merge',
+    }).then((ok) => {
+      if (ok) m.merge.mutate({ id: from.id, intoId: into.id }, { onSuccess: (r) => toast.show(`Merged. ${r.moved} item(s) moved to ${into.name}.`) });
+    });
   };
 
   const addCategory = (area) => {

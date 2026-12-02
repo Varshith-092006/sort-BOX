@@ -7,6 +7,7 @@ import { BRANCHES } from '../lib/constants.js';
 import { useMe, useUpdateMe } from '../features/hooks.js';
 import { ForwardingEmail, useInstallPrompt } from './Onboarding.jsx';
 import { useToast } from '../components/Toasts.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
 
 export function Settings() {
   const { data: user } = useMe();
@@ -14,6 +15,7 @@ export function Settings() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
+  const confirm = useConfirm();
   const install = useInstallPrompt();
   if (!user) return null;
 
@@ -27,8 +29,15 @@ export function Settings() {
   };
 
   const deleteAccount = async () => {
-    const typed = window.prompt('This deletes your account, all items, categories and files. Type DELETE to confirm.');
-    if (typed !== 'DELETE') return;
+    const ok = await confirm({
+      tone: 'danger',
+      title: 'Delete your account?',
+      message: 'This permanently removes everything. Export your data first if you want a copy.',
+      details: ['All your saved items and notes', 'All your categories', 'Uploaded screenshots and PDFs'],
+      requireText: 'DELETE',
+      confirmLabel: 'Delete my account',
+    });
+    if (!ok) return;
     await api.del('/me');
     qc.clear();
     navigate('/login', { replace: true });

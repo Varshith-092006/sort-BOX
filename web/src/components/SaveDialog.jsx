@@ -40,9 +40,14 @@ export function SaveDialog({ initialText = '', onSave, onClose }) {
     }
   };
 
+  // Open the file picker right inside the click (browsers block pickers opened later).
   const pickFile = (kind) => {
-    setAccept(kind === 'pdf' ? 'application/pdf' : 'image/*');
-    setTimeout(() => fileRef.current?.click(), 0);
+    const value = kind === 'pdf' ? 'application/pdf' : 'image/*';
+    if (fileRef.current) {
+      fileRef.current.accept = value;
+      fileRef.current.click();
+    }
+    setAccept(value);
   };
 
   return (

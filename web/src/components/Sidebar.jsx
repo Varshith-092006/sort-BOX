@@ -7,7 +7,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCategories } from '../features/hooks.js';
 import { AREAS } from '../lib/constants.js';
 import { api } from '../lib/api.js';
-import { useUi } from './UiContext.jsx';
 import { useToast } from './Toasts.jsx';
 import { refreshSidebar } from '../features/cache.js';
 
@@ -51,11 +50,10 @@ function DropCategory({ category }) {
 
 export function Sidebar() {
   const { data } = useCategories();
-  const { selectItem } = useUi();
   const needsReview = data?.needsReview || 0;
 
   return (
-    <nav className="sidebar" aria-label="Categories" onClick={(e) => e.target.closest('a') && selectItem(null)}>
+    <nav className="sidebar" aria-label="Categories">
       <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
         <Home size={16} /> Home
       </NavLink>

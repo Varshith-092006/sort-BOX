@@ -3,9 +3,18 @@ import { z } from 'zod';
 import { AREAS } from '../models/Category.js';
 import { TYPES } from '../models/Item.js';
 
+// Models sometimes copy the "area / Name - description" format of the category list.
+// Keep only the name: "learning / DevOps - containers" -> "DevOps".
+export function cleanCategoryName(raw) {
+  let name = String(raw || '').trim();
+  const slash = name.match(/^([a-z &]+)\s*[/→>]\s*(.+)$/i);
+  if (slash && AREAS.includes(slash[1].trim().toLowerCase().split(' ')[0])) name = slash[2].trim();
+  return name.replace(/\s+-\s+.*$/, '').trim();
+}
+
 export const classificationSchema = z.object({
   area: z.enum(AREAS),
-  category: z.string().trim().min(1).max(40),
+  category: z.string().trim().min(1).max(80).transform(cleanCategoryName).pipe(z.string().min(1).max(40)),
   isNewCategory: z.boolean().default(false),
   newCategoryDescription: z.string().max(200).nullable().optional(),
   type: z.enum(TYPES),

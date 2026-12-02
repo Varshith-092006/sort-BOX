@@ -7,11 +7,13 @@ import { useBulk } from '../features/hooks.js';
 import { ItemCard, SkeletonCards } from './ItemCard.jsx';
 import { useUi } from './UiContext.jsx';
 import { useToast } from './Toasts.jsx';
+import { useConfirm } from './ConfirmDialog.jsx';
 
 export function ItemList({ items, loading, hasMore, onLoadMore, empty, grid = false }) {
   const ui = useUi();
   const toast = useToast();
   const bulk = useBulk();
+  const confirm = useConfirm();
   const [checked, setChecked] = useState(() => new Set());
   const sentinel = useRef(null);
 
@@ -81,7 +83,16 @@ export function ItemList({ items, loading, hasMore, onLoadMore, empty, grid = fa
           </select>
           <button
             className="btn btn-sm btn-danger"
-            onClick={() => window.confirm(`Delete ${checked.size} items? This cannot be undone.`) && runBulk({ action: 'delete' }, 'Deleted')}
+            onClick={async () => {
+              const ok = await confirm({
+                tone: 'danger',
+                title: `Delete ${checked.size} item${checked.size > 1 ? 's' : ''}?`,
+                message: "They'll be removed from Sortbox. This can't be undone.",
+                details: checkedItems.slice(0, 4).map((i) => i.content?.title || 'Untitled item').concat(checked.size > 4 ? [`and ${checked.size - 4} more`] : []),
+                confirmLabel: `Delete ${checked.size}`,
+              });
+              if (ok) runBulk({ action: 'delete' }, 'Deleted');
+            }}
           >
             Delete
           </button>

@@ -74,8 +74,9 @@ async function meaningSearch(filter, q) {
 
   // Works on any MongoDB: compare with each of this user's items in memory.
   // Fine for a few thousand items per user.
-  const minScore = aiEnabled() ? 0.3 : 0.25;
-  const docs = await Item.find(filter).select('+embedding _id').lean();
+  // Measured with text-embedding-3-small: related items score ~0.3+, unrelated ~0.15 or less.
+  const minScore = aiEnabled() ? 0.22 : 0.25;
+  const docs = await Item.find(filter).select({ _id: 1, embedding: 1 }).lean();
   return docs
     .map((d) => ({ id: String(d._id), score: cosine(vector, d.embedding) }))
     .filter((d) => d.score >= minScore)

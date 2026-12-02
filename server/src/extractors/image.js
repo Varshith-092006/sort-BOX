@@ -1,10 +1,15 @@
 // Screenshot / image: read the text with OCR (tesseract.js).
-// The first run downloads the English language data (~10 MB).
+// The first run downloads the English language data (~10 MB) into .data/tesseract.
+import path from 'node:path';
+import { config } from '../config.js';
+
 let workerPromise = null;
 
 async function getWorker() {
   if (!workerPromise) {
-    workerPromise = import('tesseract.js').then(({ createWorker }) => createWorker('eng'));
+    workerPromise = import('tesseract.js').then(({ createWorker }) =>
+      createWorker('eng', 1, { cachePath: path.join(config.dataDir, 'tesseract') }),
+    );
   }
   return workerPromise;
 }

@@ -66,12 +66,18 @@ export function Onboarding() {
     });
   };
 
+  const [error, setError] = useState('');
   const finish = async (skip = false) => {
     const body = { onboarded: true };
     if (!skip || !user?.packs?.length) body.packs = [...packs];
     if (branch) body.branch = branch;
-    await update.mutateAsync(body);
-    navigate('/', { replace: true });
+    setError('');
+    try {
+      await update.mutateAsync(body);
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Could not save. Is the server running?');
+    }
   };
 
   if (!user) return null;
@@ -80,10 +86,11 @@ export function Onboarding() {
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 16px', display: 'grid', gap: 20 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span className="meta">Step {step} of 3</span>
-        <button className="btn btn-ghost btn-sm" onClick={() => finish(true)}>
-          Skip
+        <button className="btn btn-ghost btn-sm" onClick={() => finish(true)} disabled={update.isPending}>
+          {update.isPending ? 'Setting up…' : 'Skip'}
         </button>
       </div>
+      {error && step !== 3 && <p className="error-text" role="alert">{error}</p>}
       <div className="progress" aria-hidden="true">
         <div style={{ width: `${(step / 3) * 100}%` }} />
       </div>
@@ -166,9 +173,10 @@ export function Onboarding() {
               Back
             </button>
             <button className="btn btn-primary" onClick={() => finish(false)} disabled={update.isPending}>
-              Start using Sortbox
+              {update.isPending ? 'Setting up your categories…' : 'Start using Sortbox'}
             </button>
           </div>
+          {error && <p className="error-text" role="alert">{error}</p>}
         </section>
       )}
     </div>

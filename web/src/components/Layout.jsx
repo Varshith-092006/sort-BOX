@@ -6,6 +6,7 @@ import { CalendarClock, FolderOpen, Home, Plus, Search, User } from 'lucide-reac
 import { Sidebar } from './Sidebar.jsx';
 import { ItemDetail } from './ItemDetail.jsx';
 import { UiProvider, useUi } from './UiContext.jsx';
+import { ThemeToggle } from './ThemeToggle.jsx';
 
 function SearchBar() {
   const navigate = useNavigate();
@@ -60,6 +61,7 @@ function Shell() {
           <button className="btn btn-ghost hide-mobile" onClick={ui.openCommand} title="Command menu">
             <kbd>Ctrl K</kbd>
           </button>
+          <ThemeToggle />
           <button className="btn btn-primary hide-mobile" onClick={() => ui.openSave()}>
             <Plus size={16} /> Save
           </button>

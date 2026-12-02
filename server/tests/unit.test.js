@@ -111,6 +111,11 @@ describe('AI output schema', () => {
   it('rejects a guessed, non-ISO deadline', () => {
     expect(classificationSchema.safeParse({ ...good, job: { deadline: 'next friday' } }).success).toBe(false);
   });
+  it('strips an "area / " prefix the model copied from the prompt', () => {
+    expect(classificationSchema.parse({ ...good, category: 'learning / DevOps' }).category).toBe('DevOps');
+    expect(classificationSchema.parse({ ...good, category: 'research / Papers - academic' }).category).toBe('Papers');
+    expect(classificationSchema.parse({ ...good, category: 'CI/CD' }).category).toBe('CI/CD');
+  });
   it('reads JSON wrapped in code fences', () => {
     expect(parseModelJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
   });

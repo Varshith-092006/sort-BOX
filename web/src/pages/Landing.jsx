@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Camera } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuthConfig } from '../features/hooks.js';
+import { ThemeToggle } from '../components/ThemeToggle.jsx';
 
 function GoogleButton({ clientId, onCredential }) {
   const ref = useRef(null);
@@ -68,6 +69,7 @@ export function Landing({ initialMode = 'login' }) {
 
   return (
     <div className="landing">
+      <ThemeToggle className="landing-theme" />
       <section>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, marginBottom: 32 }}>
           <img src="/icon.svg" alt="" width={28} height={28} /> Sortbox

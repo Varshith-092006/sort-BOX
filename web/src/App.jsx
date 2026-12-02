@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useMe } from './features/hooks.js';
+import { useTheme } from './features/theme.js';
 import { Layout } from './components/Layout.jsx';
 import { Landing } from './pages/Landing.jsx';
 import { Onboarding } from './pages/Onboarding.jsx';
@@ -13,21 +13,6 @@ import { ManageCategories } from './pages/ManageCategories.jsx';
 import { Settings } from './pages/Settings.jsx';
 import { Browse } from './pages/Browse.jsx';
 import { Shared } from './pages/Shared.jsx';
-
-// Light by default; follows the system when the setting is "system".
-function useTheme(theme = 'system') {
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => {
-      const dark = theme === 'dark' || (theme === 'system' && media.matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1C1917' : '#0F766E');
-    };
-    apply();
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
-  }, [theme]);
-}
 
 function RequireUser({ children }) {
   const { data: user } = useMe();
