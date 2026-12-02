@@ -1,0 +1,272 @@
+// Detail panel: slides in on desktop, full screen on mobile.
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ExternalLink, Pin, PinOff, RotateCw, Trash2, X } from 'lucide-react';
+import { useItem, useUpdateItem } from '../features/hooks.js';
+import { SOURCES, STATUSES, TYPES, JOB_TYPES, areaShort } from '../lib/constants.js';
+import { isoDate, timeAgo } from '../lib/format.js';
+import { CategoryChip, DeadlineChip } from './CategoryChip.jsx';
+import { SourceIcon } from './SourceIcon.jsx';
+import { useUi } from './UiContext.jsx';
+import { useToast } from './Toasts.jsx';
+
+function NoteEditor({ item }) {
+  const update = useUpdateItem();
+  const [note, setNote] = useState(item.input.userNote || '');
+  const [saved, setSaved] = useState(false);
+  const timer = useRef(null);
+
+  useEffect(() => setNote(item.input.userNote || ''), [item.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-saves 600 ms after you stop typing.
+  const onChange = (value) => {
+    setNote(value);
+    setSaved(false);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      update.mutate({ id: item.id, note: value }, { onSuccess: () => setSaved(true) });
+    }, 600);
+  };
+
+  return (
+    <label className="field">
+      <span>
+        Your note {saved && <span className="muted">· saved</span>}
+      </span>
+      <textarea className="textarea" rows={3} value={note} maxLength={1000} onChange={(e) => onChange(e.target.value)} placeholder="Add a note…" />
+    </label>
+  );
+}
+
+export function ItemDetail({ id }) {
+  const ui = useUi();
+  const toast = useToast();
+  const { data, isLoading, error } = useItem(id);
+  const update = useUpdateItem();
+  const item = data?.item;
+
+  useEffect(() => {
+    if (error) ui.selectItem(null);
+  }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (isLoading || !item) {
+    return (
+      <aside className="detail" aria-label="Item details">
+        <div className="detail-body">
+          <div className="sk" style={{ aspectRatio: '16 / 9' }} />
+          <div className="sk" style={{ height: 18, width: '70%' }} />
+        </div>
+      </aside>
+    );
+  }
+
+  const isJob = JOB_TYPES.includes(item.ai.type);
+  const sorting = ['queued', 'extracting', 'classifying'].includes(item.pipeline);
+  const link = item.input.url || item.input.canonicalUrl;
+  const fileUrl = item.input.hasFile ? `/api/v1/items/${item.id}/file` : null;
+  const patch = (body, message) =>
+    update.mutate({ id: item.id, ...body }, { onSuccess: () => message && toast.show(message), onError: (e) => toast.show(e.message) });
+
+  return (
+    <aside className="detail" aria-label="Item details">
+      <div className="detail-head">
+        <button className="icon-btn" onClick={() => ui.selectItem(null)} aria-label="Back">
+          <ChevronLeft size={18} />
+        </button>
+        <span className="meta" style={{ flex: 1 }}>
+          {sorting ? 'Sorting…' : `Saved ${timeAgo(item.createdAt)} ago`}
+        </span>
+        <button className="icon-btn" onClick={() => patch({ pinned: !item.pinned })} aria-label={item.pinned ? 'Unpin' : 'Pin'} title={item.pinned ? 'Unpin' : 'Pin'}>
+          {item.pinned ? <PinOff size={16} /> : <Pin size={16} />}
+        </button>
+        <button
+          className="icon-btn"
+          onClick={() => window.confirm('Delete this item? This cannot be undone.') && ui.remove(item)}
+          aria-label="Delete item"
+          title="Delete"
+        >
+          <Trash2 size={16} />
+        </button>
+        <button className="icon-btn" onClick={() => ui.selectItem(null)} aria-label="Close">
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="detail-body">
+        {item.content.thumbnailUrl ? (
+          <div className="thumb">
+            <img src={item.content.thumbnailUrl} alt={item.content.title || ''} referrerPolicy="no-referrer" />
+          </div>
+        ) : item.input.kind === 'image' && fileUrl ? (
+          <div className="thumb">
+            <img src={fileUrl} alt={item.content.title || 'Screenshot'} />
+          </div>
+        ) : null}
+
+        <div style={{ display: 'grid', gap: 6 }}>
+          <h2 style={{ fontSize: 17, lineHeight: '24px', fontWeight: 600 }}>{item.content.title || 'Reading…'}</h2>
+          <div className="meta" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <SourceIcon item={item} size={14} />
+            {[SOURCES[item.source], item.content.author].filter(Boolean).join(' · ')}
+          </div>
+        </div>
+
+        {item.pipeline === 'failed' && (
+          <div className="hint-box">
+            <span>
+              <span className="chip chip-danger">Couldn't read this</span> {item.pipelineError}
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-sm" onClick={() => ui.retry(item)}>
+                <RotateCw size={13} /> Retry
+              </button>
+              <button className="btn btn-sm" onClick={() => ui.openMove([item])}>
+                Sort myself
+              </button>
+            </div>
+          </div>
+        )}
+
+        {item.categoryHintName && item.category && (
+          <div className="hint-box">
+            <span>
+              Put in <b>{item.category.name}</b>. New category <b>{item.categoryHintName}</b> instead?
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-sm" onClick={() => patch({ newCategory: { name: item.categoryHintName, area: item.category.area } }, `Created ${item.categoryHintName}`)}>
+                Create {item.categoryHintName}
+              </button>
+              <button className="btn btn-sm btn-ghost" onClick={() => patch({ dismissHint: true })}>
+                Keep in {item.category.name}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div className="detail-row">
+            <span>Category</span>
+            <button className="btn" style={{ justifyContent: 'space-between' }} onClick={() => ui.openMove([item])} disabled={sorting}>
+              <CategoryChip item={item} />
+              <span className="meta">Change</span>
+            </button>
+          </div>
+          <div className="detail-row">
+            <span>Status</span>
+            <select className="select" value={item.status} onChange={(e) => ui.setStatus(item, e.target.value)}>
+              {Object.entries(STATUSES).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          {item.ai.type && (
+            <div className="detail-row">
+              <span>Type</span>
+              <span>{TYPES[item.ai.type]}</span>
+            </div>
+          )}
+          {(isJob || item.job?.deadline) && (
+            <>
+              {item.job?.company && (
+                <div className="detail-row">
+                  <span>Company</span>
+                  <span>{[item.job.company, item.job.role, item.job.location].filter(Boolean).join(' · ')}</span>
+                </div>
+              )}
+              <div className="detail-row">
+                <span>Deadline</span>
+                <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    type="date"
+                    className="input"
+                    style={{ width: 160 }}
+                    value={isoDate(item.job?.deadline)}
+                    onChange={(e) => patch({ deadline: e.target.value || null }, e.target.value ? 'Deadline saved' : 'Deadline removed')}
+                    aria-label="Deadline"
+                  />
+                  <DeadlineChip deadline={item.job?.deadline} />
+                </span>
+              </div>
+            </>
+          )}
+          {!isJob && !item.job?.deadline && !sorting && (
+            <div className="detail-row">
+              <span>Deadline</span>
+              <input
+                type="date"
+                className="input"
+                style={{ width: 160 }}
+                value=""
+                onChange={(e) => e.target.value && patch({ deadline: e.target.value }, 'Deadline saved')}
+                aria-label="Add a deadline"
+              />
+            </div>
+          )}
+        </div>
+
+        {item.ai.summary && (
+          <div className="field">
+            <span>Summary</span>
+            <p style={{ fontSize: 14 }}>{item.ai.summary}</p>
+          </div>
+        )}
+        {item.ai.tags.length > 0 && (
+          <div className="card-row">
+            {item.ai.tags.map((t) => (
+              <span key={t} className="chip chip-outline">
+                #{t}
+              </span>
+            ))}
+          </div>
+        )}
+        {item.ai.reason && item.category && (
+          <p className="why">
+            Why here? {item.ai.reason}
+            {item.ai.confidence != null && ` (${Math.round(item.ai.confidence * 100)}% sure)`}
+          </p>
+        )}
+
+        <NoteEditor item={item} />
+
+        {item.input.text && item.input.kind !== 'url' && (
+          <details>
+            <summary className="meta" style={{ cursor: 'pointer' }}>
+              Saved text
+            </summary>
+            <p style={{ fontSize: 14, whiteSpace: 'pre-wrap', marginTop: 8 }}>{item.input.text}</p>
+          </details>
+        )}
+        {!item.input.text && item.content.textPreview && (
+          <details>
+            <summary className="meta" style={{ cursor: 'pointer' }}>
+              Preview
+            </summary>
+            <p style={{ fontSize: 14, whiteSpace: 'pre-wrap', marginTop: 8 }}>{item.content.textPreview}</p>
+          </details>
+        )}
+        {link && <p className="mono muted">{link}</p>}
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {(link || fileUrl) && (
+            <a className="btn btn-primary" href={link || fileUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink size={15} /> Open original
+            </a>
+          )}
+          {isJob && item.status !== 'applied' ? (
+            <button className="btn" onClick={() => ui.setStatus(item, 'applied')}>
+              Mark applied
+            </button>
+          ) : (
+            item.status !== 'done' && (
+              <button className="btn" onClick={() => ui.setStatus(item, 'done')}>
+                Mark done
+              </button>
+            )
+          )}
+        </div>
+        {item.category && <p className="meta">In {areaShort(item.category.area)} → {item.category.name}</p>}
+      </div>
+    </aside>
+  );
+}

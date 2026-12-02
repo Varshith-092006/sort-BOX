@@ -1,0 +1,25 @@
+import mongoose from 'mongoose';
+
+export const AREAS = ['career', 'learning', 'resources', 'research', 'other'];
+
+const categorySchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    area: { type: String, enum: AREAS, required: true },
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, required: true },
+    description: { type: String, default: '' }, // one line, helps the AI and the embedding
+    embedding: { type: [Number], default: undefined, select: false },
+    // Created by the AI and not confirmed by the user yet ("New" badge).
+    // (Called isNewCategory because "isNew" is a reserved word in Mongoose.)
+    isNewCategory: { type: Boolean, default: false },
+    createdBy: { type: String, enum: ['starter', 'ai', 'user'], default: 'user' },
+    itemCount: { type: Number, default: 0 },
+    order: { type: Number, default: 0 },
+  },
+  { timestamps: true },
+);
+
+categorySchema.index({ userId: 1, slug: 1 }, { unique: true });
+
+export const Category = mongoose.model('Category', categorySchema);

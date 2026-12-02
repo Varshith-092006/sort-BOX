@@ -1,0 +1,72 @@
+import mongoose from 'mongoose';
+import { SOURCES } from '../lib/detectSource.js';
+
+export const TYPES = [
+  'tutorial', 'article', 'job_opening', 'internship', 'hackathon', 'tool', 'repo',
+  'course', 'news', 'idea', 'paper', 'other',
+];
+export const JOB_TYPES = ['job_opening', 'internship', 'hackathon'];
+export const STATUSES = ['to_watch', 'done', 'applied', 'archived'];
+export const PIPELINE = ['queued', 'extracting', 'classifying', 'ready', 'needs_review', 'failed'];
+
+const { ObjectId } = mongoose.Schema.Types;
+
+const itemSchema = new mongoose.Schema(
+  {
+    userId: { type: ObjectId, ref: 'User', required: true },
+    input: {
+      kind: { type: String, enum: ['url', 'text', 'image', 'pdf', 'email'], required: true },
+      url: String,
+      canonicalUrl: String,
+      text: String, // pasted text or email body
+      fileName: String, // uploaded image/pdf, stored with a random name
+      fileMime: String,
+      userNote: { type: String, default: '' },
+    },
+    source: { type: String, enum: SOURCES, default: 'web' },
+    content: {
+      title: String,
+      author: String,
+      thumbnailUrl: String,
+      textPreview: String, // first 500 chars, for the detail view
+    },
+    ai: {
+      summary: String,
+      type: { type: String, enum: [...TYPES, null] },
+      tags: [String],
+      confidence: Number,
+      suggestedCategory: String,
+      suggestedArea: String,
+      reason: String, // "Why here?" line
+      model: String,
+      tokens: Number,
+      alternatives: [{ type: ObjectId, ref: 'Category' }], // top suggestions for Needs review
+    },
+    categoryId: { type: ObjectId, ref: 'Category', default: null },
+    categoryHint: { type: ObjectId, ref: 'Category', default: null }, // 0.72–0.85 case
+    categoryHintName: String, // the new name the AI wanted ("Docker instead?")
+    job: {
+      company: String,
+      role: String,
+      location: String,
+      deadline: Date,
+    },
+    status: { type: String, enum: STATUSES, default: 'to_watch' },
+    pipeline: { type: String, enum: PIPELINE, default: 'queued' },
+    pipelineError: String,
+    embedding: { type: [Number], default: undefined, select: false },
+    pinned: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+itemSchema.index({ userId: 1, createdAt: -1, _id: -1 });
+itemSchema.index({ userId: 1, categoryId: 1, createdAt: -1 });
+itemSchema.index({ userId: 1, 'input.canonicalUrl': 1 });
+itemSchema.index({ userId: 1, 'job.deadline': 1 });
+itemSchema.index(
+  { 'content.title': 'text', 'ai.summary': 'text', 'ai.tags': 'text', 'input.userNote': 'text', 'input.text': 'text' },
+  { weights: { 'content.title': 5, 'ai.tags': 4, 'ai.summary': 3, 'input.userNote': 3, 'input.text': 1 }, name: 'item_text' },
+);
+
+export const Item = mongoose.model('Item', itemSchema);

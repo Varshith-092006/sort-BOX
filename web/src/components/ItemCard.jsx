@@ -1,0 +1,133 @@
+// Item card anatomy (Section 12.8): thumbnail, title (2 lines), one-line summary,
+// area · category chip + tags, source · author · time, status.
+import { memo, useRef, useState } from 'react';
+import { Check, Pin, RotateCw } from 'lucide-react';
+import { SOURCES, STATUSES, JOB_TYPES } from '../lib/constants.js';
+import { timeAgo } from '../lib/format.js';
+import { SourceIcon } from './SourceIcon.jsx';
+import { CategoryChip, DeadlineChip } from './CategoryChip.jsx';
+
+function Thumb({ item }) {
+  const [broken, setBroken] = useState(false);
+  const src = item.content?.thumbnailUrl;
+  return (
+    <div className="thumb">
+      {src && !broken ? (
+        <img src={src} alt={item.content?.title || ''} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      ) : (
+        <SourceIcon item={item} size={22} />
+      )}
+    </div>
+  );
+}
+
+function ItemCardInner({ item, selected, checked, onOpen, onToggleCheck, onRetry, onSortMyself, onSwipeRight, onSwipeLeft }) {
+  const [dx, setDx] = useState(0);
+  const start = useRef(null);
+  const isJob = JOB_TYPES.includes(item.ai?.type) && item.job;
+  const summary = isJob
+    ? [item.job.company, item.job.role, item.job.location].filter(Boolean).join(' · ') || item.ai.summary
+    : item.ai?.summary;
+  const meta = [SOURCES[item.source] || item.source, item.content?.author, timeAgo(item.createdAt)].filter(Boolean).join(' · ');
+
+  // Swipe right = done, swipe left = move (touch only).
+  const onPointerDown = (e) => {
+    if (e.pointerType !== 'touch') return;
+    start.current = { x: e.clientX, y: e.clientY };
+  };
+  const onPointerMove = (e) => {
+    if (!start.current) return;
+    const mx = e.clientX - start.current.x;
+    const my = e.clientY - start.current.y;
+    if (Math.abs(my) > Math.abs(mx) && Math.abs(dx) < 8) return;
+    setDx(Math.max(-120, Math.min(120, mx)));
+  };
+  const onPointerUp = () => {
+    if (!start.current) return;
+    start.current = null;
+    if (dx > 80) onSwipeRight?.(item);
+    else if (dx < -80) onSwipeLeft?.(item);
+    setDx(0);
+  };
+
+  return (
+    <article
+      className={`card${selected ? ' selected' : ''}${checked ? ' checked' : ''}${item.status === 'done' ? ' done' : ''}`}
+      style={dx ? { transform: `translateX(${dx}px)`, transition: 'none' } : undefined}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/sortbox-item', item.id);
+        e.dataTransfer.effectAllowed = 'move';
+        e.currentTarget.classList.add('dragging');
+      }}
+      onDragEnd={(e) => e.currentTarget.classList.remove('dragging')}
+      onClick={(e) => {
+        if (Math.abs(dx) > 5) return;
+        if (e.shiftKey || e.metaKey || e.ctrlKey) onToggleCheck?.(item);
+        else onOpen?.(item);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onOpen?.(item);
+      }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      tabIndex={0}
+      aria-label={item.content?.title || 'Saved item'}
+      data-item-id={item.id}
+    >
+      {checked && (
+        <span className="card-check" aria-hidden="true">
+          <Check size={14} />
+        </span>
+      )}
+      <Thumb item={item} />
+      <div className="card-body">
+        <div className="card-title">
+          {item.pinned && <Pin size={13} style={{ marginRight: 4, verticalAlign: '-1px' }} aria-label="Pinned" />}
+          {item.content?.title || item.input?.canonicalUrl || 'Reading…'}
+        </div>
+        {summary && <div className="card-summary">{summary}</div>}
+        <div className="card-row">
+          <CategoryChip item={item} />
+          {isJob && <DeadlineChip deadline={item.job.deadline} />}
+          {item.ai?.tags?.slice(0, 3).map((t) => (
+            <span key={t} className="tag">
+              #{t.replace(/\s+/g, '')}
+            </span>
+          ))}
+        </div>
+        <div className="card-meta">
+          <span className="meta">{meta}</span>
+          <span className="status-label muted">{STATUSES[item.status]}</span>
+        </div>
+        {item.pipeline === 'failed' && (
+          <div className="card-actions" onClick={(e) => e.stopPropagation()}>
+            <button className="btn btn-sm" onClick={() => onRetry?.(item)}>
+              <RotateCw size={13} /> Retry
+            </button>
+            <button className="btn btn-sm" onClick={() => onSortMyself?.(item)}>
+              Sort myself
+            </button>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export const ItemCard = memo(ItemCardInner);
+
+export function SkeletonCards({ count = 4 }) {
+  return Array.from({ length: count }, (_, i) => (
+    <div key={i} className="skeleton-card" aria-hidden="true">
+      <div className="sk" style={{ aspectRatio: '16 / 9' }} />
+      <div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
+        <div className="sk" style={{ height: 14, width: '70%' }} />
+        <div className="sk" style={{ height: 12, width: '90%' }} />
+        <div className="sk" style={{ height: 18, width: 120 }} />
+      </div>
+    </div>
+  ));
+}

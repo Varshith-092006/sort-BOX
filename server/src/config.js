@@ -1,0 +1,45 @@
+// All settings come from environment variables (see .env.example in the project root).
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const env = process.env;
+
+const isProd = env.NODE_ENV === 'production';
+
+if (isProd && (!env.JWT_SECRET || env.JWT_SECRET.startsWith('change-me'))) {
+  throw new Error('JWT_SECRET must be set in production');
+}
+
+export const config = {
+  isProd,
+  isTest: env.NODE_ENV === 'test' || !!env.VITEST,
+  // API_PORT for local dev (the web app on :5173 proxies /api to it). Hosts like Render set PORT.
+  port: Number(env.API_PORT || (isProd ? env.PORT : '') || 4000),
+  appUrl: env.APP_URL || 'http://localhost:5173',
+  jwtSecret: env.JWT_SECRET || 'dev-only-secret-do-not-use-in-production',
+  mongoUri: env.MONGO_URI || '',
+  redisUrl: env.REDIS_URL || '',
+  dataDir: path.resolve(here, '../../.data'),
+
+  openrouterKey: env.OPENROUTER_API_KEY || '',
+  aiModel: env.AI_MODEL || 'google/gemini-2.5-flash-lite',
+  aiFallbackModel: env.AI_FALLBACK_MODEL || 'openai/gpt-4o-mini',
+  embedModel: env.EMBED_MODEL || 'openai/text-embedding-3-small',
+
+  sameThreshold: Number(env.SAME_CATEGORY_THRESHOLD || 0.85),
+  maybeThreshold: Number(env.MAYBE_CATEGORY_THRESHOLD || 0.72),
+  reviewConfidence: Number(env.REVIEW_CONFIDENCE || 0.6),
+
+  googleClientId: env.GOOGLE_CLIENT_ID || '',
+  youtubeApiKey: env.YOUTUBE_API_KEY || '',
+  githubToken: env.GITHUB_TOKEN || '',
+
+  smtpUrl: env.SMTP_URL || '',
+  mailFrom: env.MAIL_FROM || 'Sortbox <reminders@sortbox.local>',
+  inboundDomain: env.INBOUND_EMAIL_DOMAIN || 'in.sortbox.app',
+  mailgunSigningKey: env.MAILGUN_SIGNING_KEY || '',
+
+  useAtlasVector: env.USE_ATLAS_VECTOR === 'true',
+  dailySaveLimit: Number(env.DAILY_SAVE_LIMIT || 100),
+};

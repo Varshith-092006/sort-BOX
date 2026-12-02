@@ -1,0 +1,195 @@
+// Manage categories: rename inline, change area, reorder, merge (drag one onto another),
+// delete. Categories the AI created ("New") are listed at the top.
+import { useState } from 'react';
+import { ArrowDown, ArrowUp, Check, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCategories, useCategoryMutations } from '../features/hooks.js';
+import { AREAS } from '../lib/constants.js';
+import { useToast } from '../components/Toasts.jsx';
+
+function CategoryRow({ c, areaList, onDropCategory, m, toast }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(c.name);
+  const [over, setOver] = useState(false);
+  const index = areaList.findIndex((x) => x.id === c.id);
+
+  const save = () => {
+    setEditing(false);
+    if (name.trim() && name.trim() !== c.name) {
+      m.update.mutate({ id: c.id, name: name.trim() }, { onError: (e) => (toast.show(e.message), setName(c.name)) });
+    }
+  };
+  const move = (dir) => {
+    const list = [...areaList];
+    const [x] = list.splice(index, 1);
+    list.splice(index + dir, 0, x);
+    m.reorder.mutate(list.map((it) => ({ id: it.id, area: it.area })));
+  };
+
+  return (
+    <div
+      className={`manage-cat${over ? ' drop-target' : ''}`}
+      draggable={!editing}
+      onDragStart={(e) => e.dataTransfer.setData('text/sortbox-category', c.id)}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('text/sortbox-category')) {
+          e.preventDefault();
+          setOver(true);
+        }
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const fromId = e.dataTransfer.getData('text/sortbox-category');
+        if (fromId && fromId !== c.id) onDropCategory(fromId, c);
+      }}
+    >
+      <GripVertical size={16} className="grip" aria-hidden="true" />
+      {editing ? (
+        <input
+          className="input"
+          autoFocus
+          value={name}
+          maxLength={40}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') save();
+            if (e.key === 'Escape') {
+              setName(c.name);
+              setEditing(false);
+            }
+          }}
+          aria-label="Category name"
+        />
+      ) : (
+        <span style={{ flex: 1, fontSize: 14 }} onDoubleClick={() => setEditing(true)}>
+          {c.name} {c.isNew && <span className="new-badge">New</span>}
+        </span>
+      )}
+      <span className="meta" style={{ minWidth: 28, textAlign: 'right' }}>
+        {c.itemCount}
+      </span>
+      {c.isNew && (
+        <button className="icon-btn" title="Keep this category" aria-label={`Keep ${c.name}`} onClick={() => m.update.mutate({ id: c.id, confirm: true })}>
+          <Check size={15} />
+        </button>
+      )}
+      <button className="icon-btn" title="Rename" aria-label={`Rename ${c.name}`} onClick={() => setEditing(true)}>
+        <Pencil size={15} />
+      </button>
+      <button className="icon-btn" title="Move up" aria-label="Move up" disabled={index <= 0} onClick={() => move(-1)}>
+        <ArrowUp size={15} />
+      </button>
+      <button className="icon-btn" title="Move down" aria-label="Move down" disabled={index >= areaList.length - 1} onClick={() => move(1)}>
+        <ArrowDown size={15} />
+      </button>
+      <select
+        className="select"
+        style={{ width: 130, minHeight: 30, padding: '2px 6px', fontSize: 12 }}
+        value={c.area}
+        onChange={(e) => m.update.mutate({ id: c.id, area: e.target.value })}
+        aria-label="Area"
+      >
+        {AREAS.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.label}
+          </option>
+        ))}
+      </select>
+      <button
+        className="icon-btn"
+        title="Delete"
+        aria-label={`Delete ${c.name}`}
+        onClick={() => {
+          const msg = c.itemCount
+            ? `Delete “${c.name}”? Its ${c.itemCount} item(s) will go to Needs review.`
+            : `Delete “${c.name}”?`;
+          if (window.confirm(msg)) m.remove.mutate(c.id, { onSuccess: () => toast.show(`Deleted ${c.name}`) });
+        }}
+      >
+        <Trash2 size={15} />
+      </button>
+    </div>
+  );
+}
+
+export function ManageCategories() {
+  const { data } = useCategories();
+  const m = useCategoryMutations();
+  const toast = useToast();
+  const [adding, setAdding] = useState(null); // area id
+  const [newName, setNewName] = useState('');
+
+  const all = data?.categories || [];
+  const fresh = all.filter((c) => c.isNew);
+
+  const onDropCategory = (fromId, into) => {
+    const from = all.find((c) => c.id === fromId);
+    if (!from) return;
+    const ok = window.confirm(`Merge “${from.name}” into “${into.name}”? ${from.itemCount} item(s) will move, and “${from.name}” will be deleted.`);
+    if (ok) m.merge.mutate({ id: from.id, intoId: into.id }, { onSuccess: (r) => toast.show(`Merged. ${r.moved} item(s) moved to ${into.name}.`) });
+  };
+
+  const addCategory = (area) => {
+    if (!newName.trim()) return setAdding(null);
+    m.create.mutate(
+      { name: newName.trim(), area },
+      {
+        onSuccess: () => {
+          setNewName('');
+          setAdding(null);
+        },
+        onError: (e) => toast.show(e.message),
+      },
+    );
+  };
+
+  return (
+    <>
+      <h1 className="page-title">Manage categories</h1>
+      <p className="muted" style={{ fontSize: 14 }}>
+        Drag one category onto another to merge them. Double-click a name to rename it.
+      </p>
+
+      {fresh.length > 0 && (
+        <section style={{ display: 'grid', gap: 6 }}>
+          <div className="section-label">New categories made by the app</div>
+          {fresh.map((c) => (
+            <CategoryRow key={c.id} c={c} areaList={all.filter((x) => x.area === c.area)} onDropCategory={onDropCategory} m={m} toast={toast} />
+          ))}
+        </section>
+      )}
+
+      {(data?.areas || []).map(({ area, categories }) => (
+        <section key={area} style={{ display: 'grid', gap: 6 }}>
+          <div className="section-label" style={{ display: 'flex', alignItems: 'center' }}>
+            <span style={{ flex: 1 }}>{AREAS.find((a) => a.id === area)?.label}</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => setAdding(area)}>
+              <Plus size={14} /> Add
+            </button>
+          </div>
+          {categories.map((c) => (
+            <CategoryRow key={c.id} c={c} areaList={categories} onDropCategory={onDropCategory} m={m} toast={toast} />
+          ))}
+          {!categories.length && adding !== area && <p className="meta">No categories here yet.</p>}
+          {adding === area && (
+            <form
+              className="copy-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addCategory(area);
+              }}
+            >
+              <input className="input" autoFocus placeholder="Category name" value={newName} maxLength={40} onChange={(e) => setNewName(e.target.value)} />
+              <button className="btn btn-primary">Add</button>
+              <button type="button" className="btn" onClick={() => setAdding(null)}>
+                Cancel
+              </button>
+            </form>
+          )}
+        </section>
+      ))}
+    </>
+  );
+}

@@ -1,0 +1,57 @@
+// Mobile "Browse" tab: the sidebar as a list of areas you can expand.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, ChevronRight, Inbox, Layers } from 'lucide-react';
+import { useCategories } from '../features/hooks.js';
+import { AREAS } from '../lib/constants.js';
+
+export function Browse() {
+  const { data } = useCategories();
+  const [open, setOpen] = useState(() => new Set(['learning', 'career']));
+  const toggle = (a) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      n.has(a) ? n.delete(a) : n.add(a);
+      return n;
+    });
+
+  return (
+    <>
+      <h1 className="page-title">Browse</h1>
+      <div className="panel" style={{ padding: 6 }}>
+        {data?.needsReview > 0 && (
+          <Link to="/review" className="nav-link nav-review">
+            <Inbox size={16} /> Needs review <span className="count">{data.needsReview}</span>
+          </Link>
+        )}
+        <Link to="/all" className="nav-link">
+          <Layers size={16} /> All items
+        </Link>
+      </div>
+      {(data?.areas || []).map(({ area, categories }) => {
+        if (!categories.length) return null;
+        const total = categories.reduce((s, c) => s + (c.itemCount || 0), 0);
+        const isOpen = open.has(area);
+        return (
+          <div key={area} className="panel" style={{ padding: 6 }}>
+            <button className="nav-link" onClick={() => toggle(area)} aria-expanded={isOpen} style={{ fontWeight: 600 }}>
+              {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              {AREAS.find((a) => a.id === area)?.label}
+              <span className="count">{total}</span>
+            </button>
+            {isOpen &&
+              categories.map((c) => (
+                <Link key={c.id} to={`/c/${c.id}`} className="nav-link" style={{ paddingLeft: 32 }}>
+                  {c.name} {c.isNew && <span className="new-badge">New</span>}
+                  <span className="count">{c.itemCount || ''}</span>
+                </Link>
+              ))}
+          </div>
+        );
+      })}
+      <Link to="/categories" className="btn">
+        Manage categories
+      </Link>
+    </>
+  );
+}

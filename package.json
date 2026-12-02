@@ -1,0 +1,17 @@
+{
+  "name": "sortbox",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Save anything from anywhere. It sorts itself.",
+  "workspaces": ["server", "web"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev:redis": "concurrently -n api,worker,web -c cyan,blue,magenta \"npm run dev -w server\" \"npm run worker -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w web",
+    "start": "npm start -w server",
+    "test": "npm test -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

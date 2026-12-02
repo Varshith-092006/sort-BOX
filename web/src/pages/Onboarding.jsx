@@ -1,0 +1,176 @@
+// Onboarding: (1) branch, (2) starter packs with a live preview, (3) how to save. Skippable.
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Copy } from 'lucide-react';
+import { api } from '../lib/api.js';
+import { BRANCHES, BRANCH_PACKS, areaShort } from '../lib/constants.js';
+import { useAuthConfig, useMe, useUpdateMe } from '../features/hooks.js';
+
+export function useInstallPrompt() {
+  const [prompt, setPrompt] = useState(null);
+  useEffect(() => {
+    const onPrompt = (e) => {
+      e.preventDefault();
+      setPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  }, []);
+  return prompt;
+}
+
+export function ForwardingEmail({ user }) {
+  const { data } = useAuthConfig();
+  const [copied, setCopied] = useState(false);
+  const address = `${user.inboundEmailKey}@${data?.inboundDomain || 'in.sortbox.app'}`;
+  return (
+    <div className="copy-row">
+      <input className="input mono" readOnly value={address} aria-label="Your forwarding email" />
+      <button
+        className="btn"
+        onClick={async () => {
+          await navigator.clipboard.writeText(address);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        <Copy size={14} /> {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  );
+}
+
+export function Onboarding() {
+  const navigate = useNavigate();
+  const { data: user } = useMe();
+  const update = useUpdateMe();
+  const { data: packData } = useQuery({ queryKey: ['packs'], queryFn: () => api.get('/me/packs') });
+  const [step, setStep] = useState(1);
+  const [branch, setBranch] = useState(user?.branch || null);
+  const [packs, setPacks] = useState(new Set(user?.packs?.length ? user.packs : ['common']));
+  const install = useInstallPrompt();
+
+  const pickBranch = (id) => {
+    setBranch(id);
+    setPacks(new Set(BRANCH_PACKS[id]));
+    setStep(2);
+  };
+
+  const togglePack = (id) => {
+    if (id === 'common') return;
+    setPacks((s) => {
+      const n = new Set(s);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+  };
+
+  const finish = async (skip = false) => {
+    const body = { onboarded: true };
+    if (!skip || !user?.packs?.length) body.packs = [...packs];
+    if (branch) body.branch = branch;
+    await update.mutateAsync(body);
+    navigate('/', { replace: true });
+  };
+
+  if (!user) return null;
+
+  return (
+    <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 16px', display: 'grid', gap: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span className="meta">Step {step} of 3</span>
+        <button className="btn btn-ghost btn-sm" onClick={() => finish(true)}>
+          Skip
+        </button>
+      </div>
+      <div className="progress" aria-hidden="true">
+        <div style={{ width: `${(step / 3) * 100}%` }} />
+      </div>
+
+      {step === 1 && (
+        <section style={{ display: 'grid', gap: 16 }}>
+          <h1 className="page-title">Hi {user.name || 'there'}, what's your branch?</h1>
+          <p className="muted">We'll set up categories that fit what you save. You can change them any time.</p>
+          <div className="pack-grid">
+            {BRANCHES.map((b) => (
+              <button key={b.id} className="pack" aria-pressed={branch === b.id} onClick={() => pickBranch(b.id)}>
+                <b>{b.label}</b>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {step === 2 && (
+        <section style={{ display: 'grid', gap: 16 }}>
+          <h1 className="page-title">Pick your starter packs</h1>
+          <p className="muted">Tick as many as you like. New categories are also created automatically when needed.</p>
+          <div className="pack-grid">
+            {(packData?.packs || []).map((p) => (
+              <button key={p.id} className="pack" aria-pressed={packs.has(p.id)} onClick={() => togglePack(p.id)} disabled={p.id === 'common'}>
+                <b>
+                  {p.label} {p.id === 'common' && <span className="meta">(always on)</span>}
+                </b>
+                <div className="card-row">
+                  {p.categories.slice(0, 8).map((c) => (
+                    <span key={c.name} className="chip" data-area={c.area} title={areaShort(c.area)}>
+                      {c.name}
+                    </span>
+                  ))}
+                  {p.categories.length > 8 && <span className="meta">+{p.categories.length - 8} more</span>}
+                </div>
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+            <button className="btn" onClick={() => setStep(1)}>
+              Back
+            </button>
+            <button className="btn btn-primary" onClick={() => setStep(3)}>
+              Continue
+            </button>
+          </div>
+        </section>
+      )}
+
+      {step === 3 && (
+        <section style={{ display: 'grid', gap: 16 }}>
+          <h1 className="page-title">How to save</h1>
+          <div className="panel" style={{ display: 'grid', gap: 8 }}>
+            <b>Install the app</b>
+            <p className="muted" style={{ fontSize: 14 }}>
+              On Android, install Sortbox and it shows up in every app's Share menu: Share → Sortbox → done.
+            </p>
+            {install ? (
+              <button className="btn" style={{ justifySelf: 'start' }} onClick={() => install.prompt()}>
+                Install Sortbox
+              </button>
+            ) : (
+              <p className="meta">In Chrome: menu ⋮ → “Install app” / “Add to Home screen”.</p>
+            )}
+          </div>
+          <div className="panel" style={{ display: 'grid', gap: 8 }}>
+            <b>Paste anywhere</b>
+            <p className="muted" style={{ fontSize: 14 }}>
+              On a computer, just press Ctrl + V on the page with a link copied. It saves at once.
+            </p>
+          </div>
+          <div className="panel" style={{ display: 'grid', gap: 8 }}>
+            <b>Forward emails</b>
+            <p className="muted" style={{ fontSize: 14 }}>Forward job mails to your private address:</p>
+            <ForwardingEmail user={user} />
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+            <button className="btn" onClick={() => setStep(2)}>
+              Back
+            </button>
+            <button className="btn btn-primary" onClick={() => finish(false)} disabled={update.isPending}>
+              Start using Sortbox
+            </button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
