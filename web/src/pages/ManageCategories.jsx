@@ -7,7 +7,7 @@ import { AREAS } from '../lib/constants.js';
 import { useToast } from '../components/Toasts.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 
-function CategoryRow({ c, areaList, onDropCategory, m, toast }) {
+function CategoryRow({ c, areaList, allCategories, onDropCategory, m, toast }) {
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.name);
@@ -46,6 +46,7 @@ function CategoryRow({ c, areaList, onDropCategory, m, toast }) {
         if (fromId && fromId !== c.id) onDropCategory(fromId, c);
       }}
     >
+      <div className="manage-main">
       <GripVertical size={16} className="grip" aria-hidden="true" />
       {editing ? (
         <input
@@ -72,6 +73,8 @@ function CategoryRow({ c, areaList, onDropCategory, m, toast }) {
       <span className="meta" style={{ minWidth: 28, textAlign: 'right' }}>
         {c.itemCount}
       </span>
+      </div>
+      <div className="manage-actions">
       {c.isNew && (
         <button className="icon-btn" title="Keep this category" aria-label={`Keep ${c.name}`} onClick={() => m.update.mutate({ id: c.id, confirm: true })}>
           <Check size={15} />
@@ -87,17 +90,32 @@ function CategoryRow({ c, areaList, onDropCategory, m, toast }) {
         <ArrowDown size={15} />
       </button>
       <select
-        className="select"
-        style={{ width: 130, minHeight: 30, padding: '2px 6px', fontSize: 12 }}
+        className="select select-sm"
         value={c.area}
         onChange={(e) => m.update.mutate({ id: c.id, area: e.target.value })}
-        aria-label="Area"
+        aria-label={`Area for ${c.name}`}
       >
         {AREAS.map((a) => (
           <option key={a.id} value={a.id}>
             {a.label}
           </option>
         ))}
+      </select>
+      {/* Merge without dragging (dragging doesn't work on phones) */}
+      <select
+        className="select select-sm"
+        value=""
+        onChange={(e) => e.target.value && onDropCategory(c.id, allCategories.find((x) => x.id === e.target.value))}
+        aria-label={`Merge ${c.name} into another category`}
+      >
+        <option value="">Merge into…</option>
+        {allCategories
+          .filter((x) => x.id !== c.id)
+          .map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
       </select>
       <button
         className="icon-btn"
@@ -117,6 +135,7 @@ function CategoryRow({ c, areaList, onDropCategory, m, toast }) {
       >
         <Trash2 size={15} />
       </button>
+      </div>
     </div>
   );
 }
@@ -164,14 +183,14 @@ export function ManageCategories() {
     <>
       <h1 className="page-title">Manage categories</h1>
       <p className="muted" style={{ fontSize: 14 }}>
-        Drag one category onto another to merge them. Double-click a name to rename it.
+        Use “Merge into…” (or drag one category onto another) to merge them. Tap the pencil to rename.
       </p>
 
       {fresh.length > 0 && (
         <section style={{ display: 'grid', gap: 6 }}>
           <div className="section-label">New categories made by the app</div>
           {fresh.map((c) => (
-            <CategoryRow key={c.id} c={c} areaList={all.filter((x) => x.area === c.area)} onDropCategory={onDropCategory} m={m} toast={toast} />
+            <CategoryRow key={c.id} c={c} allCategories={all} areaList={all.filter((x) => x.area === c.area)} onDropCategory={onDropCategory} m={m} toast={toast} />
           ))}
         </section>
       )}
@@ -185,7 +204,7 @@ export function ManageCategories() {
             </button>
           </div>
           {categories.map((c) => (
-            <CategoryRow key={c.id} c={c} areaList={categories} onDropCategory={onDropCategory} m={m} toast={toast} />
+            <CategoryRow key={c.id} c={c} allCategories={all} areaList={categories} onDropCategory={onDropCategory} m={m} toast={toast} />
           ))}
           {!categories.length && adding !== area && <p className="meta">No categories here yet.</p>}
           {adding === area && (

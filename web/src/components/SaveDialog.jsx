@@ -74,6 +74,7 @@ export function SaveDialog({ initialText = '', onSave, onClose }) {
           if (f) setFile(f);
         }}
       >
+        <div className="sheet-handle" aria-hidden="true" />
         <div className="dialog-head">
           <h2>Save something</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
@@ -136,12 +137,12 @@ export function SaveDialog({ initialText = '', onSave, onClose }) {
             }}
           />
         </div>
-        <div className={`drop-zone${over ? ' over' : ''}`}>or drop a file here</div>
+        <div className={`drop-zone desktop-only${over ? ' over' : ''}`}>or drop a file here</div>
 
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!canSave}>
           Save
         </button>
-        <p className="meta" style={{ textAlign: 'center' }}>
+        <p className="meta desktop-only" style={{ textAlign: 'center' }}>
           Tip: paste a link anywhere on the page (<kbd>Ctrl</kbd> + <kbd>V</kbd>) to save it instantly.
         </p>
       </form>

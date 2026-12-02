@@ -257,7 +257,7 @@ export function ItemDetail({ id }) {
         )}
         {link && <p className="mono muted">{link}</p>}
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="detail-actions">
           {(link || fileUrl) && (
             <a className="btn btn-primary" href={link || fileUrl} target="_blank" rel="noopener noreferrer">
               <ExternalLink size={15} /> Open original

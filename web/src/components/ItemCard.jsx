@@ -30,21 +30,34 @@ function ItemCardInner({ item, selected, checked, onOpen, onToggleCheck, onRetry
     : item.ai?.summary;
   const meta = [SOURCES[item.source] || item.source, item.content?.author, timeAgo(item.createdAt)].filter(Boolean).join(' · ');
 
-  // Swipe right = done, swipe left = move (touch only).
+  // Touch gestures: swipe right = done, swipe left = move, press and hold = select.
+  const pressTimer = useRef(null);
+  const skipClick = useRef(false); // ignore the click that follows a swipe or long-press
+  const cancelPress = () => clearTimeout(pressTimer.current);
+
   const onPointerDown = (e) => {
     if (e.pointerType !== 'touch') return;
     start.current = { x: e.clientX, y: e.clientY };
+    skipClick.current = false;
+    pressTimer.current = setTimeout(() => {
+      skipClick.current = true;
+      navigator.vibrate?.(15);
+      onToggleCheck?.(item);
+    }, 500);
   };
   const onPointerMove = (e) => {
     if (!start.current) return;
     const mx = e.clientX - start.current.x;
     const my = e.clientY - start.current.y;
-    if (Math.abs(my) > Math.abs(mx) && Math.abs(dx) < 8) return;
+    if (Math.abs(mx) > 8 || Math.abs(my) > 8) cancelPress(); // moving is not a long-press
+    if (Math.abs(my) > Math.abs(mx) && Math.abs(dx) < 8) return; // vertical scroll
     setDx(Math.max(-120, Math.min(120, mx)));
   };
   const onPointerUp = () => {
+    cancelPress();
     if (!start.current) return;
     start.current = null;
+    if (Math.abs(dx) > 5) skipClick.current = true;
     if (dx > 80) onSwipeRight?.(item);
     else if (dx < -80) onSwipeLeft?.(item);
     setDx(0);
@@ -62,7 +75,10 @@ function ItemCardInner({ item, selected, checked, onOpen, onToggleCheck, onRetry
       }}
       onDragEnd={(e) => e.currentTarget.classList.remove('dragging')}
       onClick={(e) => {
-        if (Math.abs(dx) > 5) return;
+        if (skipClick.current) {
+          skipClick.current = false;
+          return;
+        }
         if (e.shiftKey || e.metaKey || e.ctrlKey) onToggleCheck?.(item);
         else onOpen?.(item);
       }}
@@ -73,6 +89,7 @@ function ItemCardInner({ item, selected, checked, onOpen, onToggleCheck, onRetry
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onContextMenu={(e) => start.current && e.preventDefault()}
       tabIndex={0}
       aria-label={item.content?.title || 'Saved item'}
       data-item-id={item.id}

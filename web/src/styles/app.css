@@ -1307,3 +1307,252 @@ html.theme-switching *::after {
 :root[data-theme='dark'] img[src='/icon.svg'] {
   filter: invert(1);
 }
+
+/* ======================================================================
+   Mobile-friendly layout
+   ====================================================================== */
+
+/* Shared pieces used on all screen sizes */
+.landing {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.select-sm {
+  width: auto;
+  min-height: 30px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.manage-cat {
+  flex-wrap: wrap;
+}
+.manage-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.manage-main > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.manage-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sheet-handle {
+  display: none;
+}
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+@media (max-width: 767px) {
+  /* Inputs at 16px stop iPhones from zooming in when you tap them */
+  .input,
+  .textarea,
+  .select {
+    font-size: 16px;
+  }
+  .desktop-only {
+    display: none !important;
+  }
+  .page-title {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  /* Login page: headline, then the form right away (the demo card is skipped) */
+  .landing {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 20px;
+    padding: 20px 16px 32px;
+  }
+  .landing .demo {
+    display: none;
+  }
+  .landing .lead {
+    font-size: 15px;
+  }
+  .auth-card {
+    padding: 18px;
+  }
+  .landing-theme {
+    top: 12px;
+    right: 12px;
+  }
+
+  /* Filters: one row you can swipe sideways instead of three rows */
+  .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -12px;
+    padding: 2px 12px 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+  .filters > * {
+    flex: none;
+  }
+  .filters .select {
+    min-height: 40px !important;
+    font-size: 14px !important;
+  }
+  .filter-chip {
+    min-height: 40px;
+  }
+
+  /* Cards: shorter and cleaner (tags are shown in the item page) */
+  .card {
+    padding: 8px;
+    gap: 10px;
+  }
+  .card .tag {
+    display: none;
+  }
+  .card .card-row {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .card-title {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .card-summary {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  /* Home */
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .upcoming-strip {
+    grid-auto-columns: 82%;
+    scroll-snap-type: x mandatory;
+    margin: 0 -12px;
+    padding: 0 12px 4px;
+  }
+  .upcoming-strip > * {
+    scroll-snap-align: start;
+  }
+
+  /* Item page: main buttons stay at the bottom, within thumb reach */
+  .detail-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .detail-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0 -16px -16px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-wrap: nowrap;
+  }
+  .detail-actions > * {
+    flex: 1;
+    height: 46px;
+  }
+  .detail-head {
+    padding-top: calc(10px + env(safe-area-inset-top));
+  }
+
+  /* Bottom sheets get a grab handle */
+  .sheet-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: -6px auto 0;
+    border-radius: 2px;
+    background: var(--border-strong);
+    opacity: 0.6;
+  }
+
+  /* Manage categories: name on top, buttons below */
+  .manage-cat {
+    padding: 8px 10px;
+    row-gap: 6px;
+  }
+  .manage-actions {
+    width: 100%;
+    padding-left: 24px;
+    flex-wrap: wrap;
+  }
+  .manage-actions .select-sm {
+    order: 2;
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .manage-actions .icon-btn {
+    flex: none;
+    width: 40px;
+    min-height: 40px;
+  }
+
+  /* Needs review: one big button per row */
+  .review-options {
+    grid-template-columns: 1fr;
+  }
+
+  /* Selection bar sits above the bottom tabs */
+  .bulk-bar {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    z-index: 20;
+  }
+  .bulk-bar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 8px;
+  }
+  .bulk-bar strong {
+    white-space: nowrap;
+  }
+  .bulk-bar .select {
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+    font-size: 14px;
+  }
+  .bulk-bar .btn,
+  .bulk-bar .icon-btn {
+    flex: none;
+    min-height: 40px;
+  }
+  .bulk-bar .icon-btn {
+    margin-left: 0 !important;
+  }
+}
+
+/* Very small phones (e.g. 320px wide) */
+@media (max-width: 360px) {
+  .tabbar a,
+  .tabbar button {
+    font-size: 10px;
+  }
+  .manage-actions .icon-btn {
+    width: 34px;
+  }
+}

@@ -47,6 +47,7 @@ export function CategoryPickerDialog({ title = 'Move to…', currentId, defaultA
   return (
     <div className="overlay sheet-on-mobile" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label={title} onKeyDown={onKeyDown}>
+        <div className="sheet-handle" aria-hidden="true" />
         <div className="dialog-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">

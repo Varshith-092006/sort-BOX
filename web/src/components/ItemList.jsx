@@ -74,7 +74,7 @@ export function ItemList({ items, loading, hasMore, onLoadMore, empty, grid = fa
             onChange={(e) => e.target.value && runBulk({ action: 'status', status: e.target.value }, `Marked ${STATUSES[e.target.value]}`)}
             aria-label="Change status"
           >
-            <option value="">Change status…</option>
+            <option value="">Status…</option>
             {Object.entries(STATUSES).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
