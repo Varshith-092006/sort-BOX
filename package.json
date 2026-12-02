@@ -3,7 +3,10 @@
   "private": true,
   "version": "1.0.0",
   "description": "Save anything from anywhere. It sorts itself.",
-  "workspaces": ["server", "web"],
+  "workspaces": [
+    "server",
+    "web"
+  ],
   "scripts": {
     "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
     "dev:redis": "concurrently -n api,worker,web -c cyan,blue,magenta \"npm run dev -w server\" \"npm run worker -w server\" \"npm run dev -w web\"",
@@ -13,5 +16,8 @@
   },
   "devDependencies": {
     "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=22.9"
   }
 }

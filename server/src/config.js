@@ -8,7 +8,10 @@ const env = process.env;
 const isProd = env.NODE_ENV === 'production';
 
 if (isProd && (!env.JWT_SECRET || env.JWT_SECRET.startsWith('change-me'))) {
-  throw new Error('JWT_SECRET must be set in production');
+  throw new Error('JWT_SECRET must be set in production (add it in your host\'s Environment settings)');
+}
+if (isProd && !env.MONGO_URI) {
+  throw new Error('MONGO_URI must be set in production (your MongoDB Atlas connection string)');
 }
 
 // The client ID is public (it is sent to the browser), so never accept a client secret here.
