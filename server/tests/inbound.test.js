@@ -78,6 +78,33 @@ describe('forwarded emails (CloudMailin)', () => {
     expect(await Item.exists({ 'content.title': 'Note to self' })).toBeTruthy();
   });
 
+  it('also understands the Multipart format (form fields + attachment files)', async () => {
+    const to = `abc123+${user.key}@cloudmailin.net`;
+    await request(app)
+      .post('/api/v1/inbound/cloudmailin?key=test-inbound-secret')
+      .field('envelope[to]', to)
+      .field('envelope[from]', 'hr@acme.com')
+      .field('envelope[recipients][0]', to)
+      .field('headers[Subject]', 'Fwd: Multipart format email')
+      .field('headers[From]', 'Acme HR <hr@acme.com>')
+      .field('plain', 'Sent as multipart. Apply by 2026-12-30.')
+      .attach('attachments[0]', Buffer.from('%PDF-1.4'), 'brochure.pdf')
+      .expect(200, { ok: true });
+    const item = await Item.findOne({ 'content.title': 'Multipart format email' });
+    expect(item).toBeTruthy();
+    expect(item.input.text).toContain('Attachments: brochure.pdf');
+  });
+
+  it('also understands the URL-encoded format', async () => {
+    const to = `abc123+${user.key}@cloudmailin.net`;
+    await request(app)
+      .post('/api/v1/inbound/cloudmailin?key=test-inbound-secret')
+      .type('form')
+      .send({ 'envelope[to]': to, 'headers[subject]': 'Form format email', plain: 'hello' })
+      .expect(200, { ok: true });
+    expect(await Item.exists({ 'content.title': 'Form format email' })).toBeTruthy();
+  });
+
   it('saves Gmail\'s forwarding confirmation with its link', async () => {
     await post(
       mail(`abc123+${user.key}@cloudmailin.net`, {

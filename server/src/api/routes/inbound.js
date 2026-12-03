@@ -103,7 +103,21 @@ async function saveEmail(user, { subject, from, text, attachments = [] }) {
 // In CloudMailin, set the target to:
 //   https://YOUR-SITE/api/v1/inbound/cloudmailin?key=YOUR_INBOUND_EMAIL_SECRET
 // with the "JSON (Normalized)" format.
-router.post('/cloudmailin', cloudmailinJson, async (req, res) => {
+// Accept every CloudMailin POST format: JSON, multipart (form fields like envelope[to],
+// headers[subject], attachments as files) and URL-encoded.
+const cloudmailinForm = express.urlencoded({ extended: true, limit: '2mb' });
+const cloudmailinMultipart = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, fieldSize: 2 * 1024 * 1024, files: 20 } }).any();
+
+/** Header lookup that ignores case and "-" vs "_" (formats differ: Subject, subject, Return-Path, return_path). */
+function header(headers, name) {
+  const want = name.toLowerCase().replace(/-/g, '_');
+  for (const [k, v] of Object.entries(headers || {})) {
+    if (k.toLowerCase().replace(/-/g, '_') === want) return Array.isArray(v) ? v[0] : v;
+  }
+  return undefined;
+}
+
+router.post('/cloudmailin', cloudmailinJson, cloudmailinForm, cloudmailinMultipart, async (req, res) => {
   if (!config.inboundEmailSecret) throw new HttpError(503, 'Inbound email is not configured');
   const basicPassword = (() => {
     const auth = req.get('authorization') || '';
@@ -116,19 +130,29 @@ router.post('/cloudmailin', cloudmailinJson, async (req, res) => {
   const mail = req.body || {};
   const headers = mail.headers || {};
   const envelope = mail.envelope || {};
-  const user = await findRecipientUser(
-    [envelope.to, ...(envelope.recipients || []), headers.to].filter(Boolean),
-    envelope.from || headers.from,
-  );
-  // Answer 200 for unknown addresses so the service does not keep retrying.
-  if (!user) return res.json({ ok: true, ignored: true });
+  const recipients = [envelope.to, ...[].concat(envelope.recipients || []), header(headers, 'to')].filter(Boolean);
+  const from = envelope.from || header(headers, 'from');
+  const user = await findRecipientUser(recipients, from);
+  // Answer 200 for unknown addresses so the service does not keep retrying,
+  // but log it so a wrong format or address is easy to spot in the server logs.
+  if (!user) {
+    console.warn('[inbound] email not matched to a user', {
+      contentType: req.get('content-type'),
+      recipients,
+      bodyKeys: Object.keys(mail).slice(0, 10),
+    });
+    return res.json({ ok: true, ignored: true });
+  }
+
+  // Attachments come as JSON objects or (multipart) as uploaded files.
+  const attachments = [].concat(mail.attachments || []).concat((req.files || []).map((f) => ({ file_name: f.originalname })));
 
   try {
     await saveEmail(user, {
-      subject: headers.subject,
-      from: headers.from || envelope.from,
+      subject: header(headers, 'subject'),
+      from: header(headers, 'from') || envelope.from,
       text: mail.plain || htmlToText(mail.html),
-      attachments: mail.attachments || [],
+      attachments: attachments.filter((a) => a && typeof a === 'object'),
     });
   } catch (err) {
     if (err.status === 429) return res.json({ ok: true, ignored: 'daily limit reached' });
