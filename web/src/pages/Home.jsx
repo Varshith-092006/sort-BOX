@@ -4,7 +4,7 @@ import { Inbox, Plus } from 'lucide-react';
 import { useItems, useMe, useStats, useUpcoming } from '../features/hooks.js';
 import { AREAS } from '../lib/constants.js';
 import { greeting } from '../lib/format.js';
-import { DeadlineChip } from '../components/CategoryChip.jsx';
+import { DeadlineChip, EventChip } from '../components/CategoryChip.jsx';
 import { ItemList } from '../components/ItemList.jsx';
 import { useUi } from '../components/UiContext.jsx';
 
@@ -43,6 +43,7 @@ export function Home() {
                 <b style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {[i.job?.role, i.job?.company].filter(Boolean).join(' – ') || i.content.title}
                 </b>
+                <EventChip event={i.event} />
                 <DeadlineChip deadline={i.job?.deadline} />
               </button>
             ))}

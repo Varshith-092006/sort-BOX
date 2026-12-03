@@ -1,4 +1,5 @@
 // Upcoming deadlines, home stats, export, Android share target.
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { Item } from '../../models/Item.js';
@@ -7,6 +8,8 @@ import { User } from '../../models/User.js';
 import { ingest, serializeItem, POPULATE } from '../../services/items.js';
 import { upload, storeUpload } from '../upload.js';
 import { requireAuth } from '../middleware/auth.js';
+import { config } from '../../config.js';
+import { sendReminders } from '../../workers/reminders.js';
 
 const router = Router();
 
@@ -16,15 +19,33 @@ router.get('/upcoming', requireAuth, async (req, res) => {
   const start = new Date();
   start.setUTCHours(0, 0, 0, 0);
   const end = new Date(start.getTime() + days * 24 * 60 * 60 * 1000);
+  // Deadlines (last day to apply) and events (sessions, interviews, tests) in the window.
+  const inWindow = { $gte: start, $lt: end };
   const items = await Item.find({
     userId: req.userId,
-    'job.deadline': { $gte: start, $lt: end },
     status: { $ne: 'archived' },
+    $or: [{ 'job.deadline': inWindow }, { 'event.at': inWindow }],
   })
-    .sort({ 'job.deadline': 1 })
-    .limit(100)
+    .limit(200)
     .populate(POPULATE);
-  res.json({ items: items.map((i) => serializeItem(i)) });
+  // Soonest first: whichever of the two dates comes first and is inside the window.
+  const next = (i) =>
+    Math.min(
+      ...[i.job?.deadline, i.event?.at].filter((d) => d && d >= start && d < end).map((d) => d.getTime()),
+    );
+  items.sort((a, b) => next(a) - next(b));
+  res.json({ items: items.slice(0, 100).map((i) => serializeItem(i)) });
+});
+
+// Daily reminders, called at 8:00 AM IST by GitHub Actions (.github/workflows/daily-reminders.yml).
+// Free hosts sleep, so an in-process timer alone would miss the morning run.
+router.post('/cron/reminders', async (req, res) => {
+  const given = String(req.query.key || req.get('x-cron-key') || '');
+  const ok = config.cronSecret && given.length === config.cronSecret.length &&
+    crypto.timingSafeEqual(Buffer.from(given), Buffer.from(config.cronSecret));
+  if (!ok) return res.status(401).json({ error: 'Bad key' });
+  const sent = await sendReminders();
+  res.json({ ok: true, emailsSent: sent });
 });
 
 // Counts per area, source and status for the home page.

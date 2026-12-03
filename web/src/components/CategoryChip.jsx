@@ -1,5 +1,5 @@
 import { areaShort } from '../lib/constants.js';
-import { deadlineChip } from '../lib/format.js';
+import { deadlineChip, eventChip } from '../lib/format.js';
 
 // "Learning · DevOps", or a shimmering "Sorting…" while the worker runs.
 export function CategoryChip({ item }) {
@@ -32,4 +32,11 @@ export function DeadlineChip({ deadline }) {
   if (!d) return null;
   const cls = d.tone === 'danger' ? 'chip chip-danger' : d.tone === 'warn' ? 'chip chip-warn' : 'chip';
   return <span className={cls}>{d.text}</span>;
+}
+
+export function EventChip({ event }) {
+  const e = eventChip(event);
+  if (!e) return null;
+  const cls = e.tone === 'danger' ? 'chip chip-danger' : e.tone === 'warn' ? 'chip chip-warn' : 'chip chip-outline';
+  return <span className={cls} title={e.text}>{e.text}</span>;
 }

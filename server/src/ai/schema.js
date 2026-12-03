@@ -38,6 +38,14 @@ export const classificationSchema = z.object({
     .optional(),
   confidence: z.number().min(0).max(1),
   reason: z.string().max(200).nullable().optional(),
+  // Something the user attends at a set date (interview, session, test, webinar). Never makes the reply invalid.
+  event: z
+    .preprocess((v) => {
+      if (!v || typeof v !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(v.date || ''))) return null;
+      const time = /^([01]?\d|2[0-3]):[0-5]\d$/.test(String(v.time || '')) ? String(v.time).padStart(5, '0') : null;
+      return { title: String(v.title || 'Event').trim().slice(0, 80), date: v.date, time };
+    }, z.object({ title: z.string(), date: z.string(), time: z.string().nullable() }).nullable())
+    .optional(),
   // For screenshots and pasted text: a clean title and the app it came from.
   // Both are optional and never make the reply invalid.
   title: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : null), z.string().nullable()).optional(),

@@ -42,6 +42,7 @@ export function serializeItem(item, category = null) {
     categoryHint: hint ? { id: String(hint._id), name: hint.name, area: hint.area } : null,
     categoryHintName: o.categoryHintName || null,
     job: o.job && (o.job.company || o.job.role || o.job.deadline) ? o.job : null,
+    event: o.event?.at ? { title: o.event.title || 'Event', at: o.event.at, hasTime: !!o.event.hasTime } : null,
     status: o.status,
     pipeline: o.pipeline,
     pipelineError: o.pipelineError || null,

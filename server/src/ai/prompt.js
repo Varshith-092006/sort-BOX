@@ -12,11 +12,21 @@ Rules:
 - area must be one of: career, learning, resources, research, other.
 - type must be one of: tutorial, article, job_opening, internship,
   hackathon, tool, repo, course, news, idea, paper, other.
-- summary: one plain sentence, max 20 words.
+- summary: one or two plain sentences, max 30 words. If the content gives an
+  important date or time (deadline, interview, session, test), include it,
+  e.g. "Orientation session on 3 Dec at 8:30 PM; apply by 10 Dec."
 - tags: 3 to 6 lowercase keywords.
 - If it is a job, internship or hackathon, fill "job" with company, role and
-  location when they are written. deadline must be an ISO date (YYYY-MM-DD)
-  or null. Never guess a date.
+  location when they are written. job.deadline is the LAST DAY TO APPLY or
+  register, as an ISO date (YYYY-MM-DD), or null.
+- event: if the content schedules something the user should attend or do at a
+  set date (interview, orientation or info session, online test, assessment,
+  webinar, exam, contest round, meeting), fill
+  {"title": "Orientation session", "date": "YYYY-MM-DD", "time": "HH:MM"}.
+  time is 24-hour India time (IST), or null if no time is given. If several
+  are listed, use the next upcoming one. Otherwise event is null.
+- Dates: use only dates written in the content, never guess. If a date has no
+  year ("3rd Dec"), use the next such date on or after today's date (given below).
 - confidence: 0 to 1, how sure you are about the category.
 - reason: a short phrase saying why this category fits (max 12 words).
 - title: a short, clear title for the item (max 10 words), e.g.
@@ -32,7 +42,7 @@ Rules:
 Reply with exactly these keys:
 {"area": "...", "category": "...", "isNewCategory": false, "newCategoryDescription": null,
  "type": "...", "summary": "...", "tags": ["..."], "job": null, "confidence": 0.0, "reason": "...",
- "title": "...", "cameFrom": null}`;
+ "title": "...", "cameFrom": null, "event": null}`;
 
 export function buildUserPrompt({ categories, corrections, source, kind, title, userNote, text }) {
   const categoryLines = categories.length

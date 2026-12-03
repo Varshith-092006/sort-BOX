@@ -1,0 +1,32 @@
+# Sends Sortbox's daily reminder emails at 8:00 AM India time.
+# The free Render server sleeps when nobody uses it, so its own timer can miss the morning run;
+# this job wakes it up and asks it to send the reminders.
+#
+# Setup (once): GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret
+#   Name: SORTBOX_CRON_KEY   Value: the same value as INBOUND_EMAIL_SECRET (or CRON_SECRET) on Render
+# You can also run it by hand: Actions tab -> Daily reminders -> Run workflow.
+name: Daily reminders
+
+on:
+  schedule:
+    - cron: '30 2 * * *' # 02:30 UTC = 8:00 AM IST
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the server and send reminders
+        env:
+          KEY: ${{ secrets.SORTBOX_CRON_KEY }}
+          SITE: https://sort-box.vercel.app
+        run: |
+          if [ -z "$KEY" ]; then echo "Add the SORTBOX_CRON_KEY secret first"; exit 1; fi
+          # The free server can take a minute to wake up, so try a few times.
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o out.json -w '%{http_code}' --max-time 120 -X POST -H "x-cron-key: $KEY" "$SITE/api/v1/cron/reminders")
+            echo "Attempt $i: HTTP $code $(cat out.json 2>/dev/null)"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          exit 1

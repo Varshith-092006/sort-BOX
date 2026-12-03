@@ -5,7 +5,8 @@ import { Check, Pin, RotateCw } from 'lucide-react';
 import { SOURCES, STATUSES, JOB_TYPES } from '../lib/constants.js';
 import { itemImage, timeAgo } from '../lib/format.js';
 import { SourceIcon } from './SourceIcon.jsx';
-import { CategoryChip, DeadlineChip } from './CategoryChip.jsx';
+import { defaultImage } from '../lib/defaultImages.js';
+import { CategoryChip, DeadlineChip, EventChip } from './CategoryChip.jsx';
 
 // Free servers can be slow to wake up, so a failed image is retried a few times
 // (after 2, 4 and 6 seconds) before showing the icon instead.
@@ -30,10 +31,26 @@ function Thumb({ item, eager }) {
   };
 
   const src = base && attempt ? `${base}${base.includes('?') ? '&' : '?'}retry=${attempt}` : base;
+  if (src && !broken) {
+    return (
+      <div className="thumb">
+        <img key={src} src={src} alt={item.content?.title || ''} loading={eager ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={onError} />
+      </div>
+    );
+  }
+
+  // No picture of its own: show the category's default photo (in grey, colour on hover),
+  // with a small badge for where it came from. While still sorting, just the icon.
+  const fallback = defaultImage(item);
   return (
-    <div className="thumb">
-      {src && !broken ? (
-        <img key={src} src={src} alt={item.content?.title || ''} loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={onError} />
+    <div className={`thumb${fallback ? ' thumb-default' : ''}`}>
+      {fallback ? (
+        <>
+          <img src={fallback} alt="" loading={eager ? 'eager' : 'lazy'} aria-hidden="true" />
+          <span className="thumb-badge" aria-hidden="true">
+            <SourceIcon item={item} size={13} />
+          </span>
+        </>
       ) : (
         <SourceIcon item={item} size={22} />
       )}
@@ -128,6 +145,7 @@ function ItemCardInner({ item, eager, selected, checked, onOpen, onToggleCheck, 
         {summary && <div className="card-summary">{summary}</div>}
         <div className="card-row">
           <CategoryChip item={item} />
+          <EventChip event={item.event} />
           {isJob && <DeadlineChip deadline={item.job.deadline} />}
           {item.ai?.tags?.slice(0, 3).map((t) => (
             <span key={t} className="tag">

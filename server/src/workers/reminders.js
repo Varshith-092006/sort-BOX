@@ -1,6 +1,12 @@
-// Deadline reminders (Section 11). Runs every morning at 8:00 AM IST.
-// Finds deadlines 3 days or 1 day away (status not applied/archived, not reminded yet)
-// and sends each user ONE digest email listing all of them.
+// Reminders (Section 11). Runs every morning at 8:00 AM India time.
+//
+// - Deadlines (last day to apply): reminded on the days chosen in Settings (default 3 and 1
+//   days before). Skipped once the item is marked Applied or Archived.
+// - Events (interview, session, test, webinar): reminded on the same days AND on the day
+//   itself. Skipped once Archived or Done, or if the event already started.
+//
+// Each user gets ONE digest email listing everything due, and nothing is sent twice
+// (reminders_sent has a unique index on item + kind + days before).
 import { Item } from '../models/Item.js';
 import { User } from '../models/User.js';
 import { ReminderSent } from '../models/misc.js';
@@ -8,55 +14,95 @@ import { sendMail } from '../lib/mail.js';
 import { config } from '../config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
+const IST_OFFSET = 5.5 * 60 * 60 * 1000;
 
-function startOfUtcDay(d) {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+/** Day number in India time, so "days left" matches the user's calendar. */
+const istDay = (d) => Math.floor((new Date(d).getTime() + IST_OFFSET) / DAY);
+
+function formatEventTime(event) {
+  const opts = { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' };
+  if (event.hasTime) Object.assign(opts, { hour: 'numeric', minute: '2-digit' });
+  return new Date(event.at).toLocaleString('en-IN', opts);
+}
+
+const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+
+/** Collects what each user should be reminded about now. Exported for tests. */
+export async function findDueReminders(now = new Date()) {
+  const today = istDay(now);
+  const users = await User.find({}).select('email name settings').lean();
+  const byId = new Map(users.map((u) => [String(u._id), u]));
+  const maxDays = Math.max(7, ...users.flatMap((u) => u.settings?.remindDaysBefore || [3, 1]));
+  const from = new Date((today * DAY) - IST_OFFSET);
+  const to = new Date(from.getTime() + (maxDays + 1) * DAY);
+
+  const items = await Item.find({
+    status: { $ne: 'archived' },
+    $or: [{ 'job.deadline': { $gte: from, $lt: to } }, { 'event.at': { $gte: from, $lt: to } }],
+  }).lean();
+
+  const due = new Map(); // userId -> [{ item, kind, daysLeft }]
+  for (const item of items) {
+    const user = byId.get(String(item.userId));
+    if (!user) continue;
+    const wanted = user.settings?.remindDaysBefore?.length ? user.settings.remindDaysBefore : [3, 1];
+    const add = (kind, daysLeft) => {
+      if (!due.has(String(item.userId))) due.set(String(item.userId), []);
+      due.get(String(item.userId)).push({ item, kind, daysLeft });
+    };
+    if (item.job?.deadline && item.status !== 'applied') {
+      const left = istDay(item.job.deadline) - today;
+      if (wanted.includes(left)) add('deadline', left);
+    }
+    if (item.event?.at && item.status !== 'done' && new Date(item.event.at) > now) {
+      const left = istDay(item.event.at) - today;
+      if (left === 0 || wanted.includes(left)) add('event', left);
+    }
+  }
+  return { due, byId };
 }
 
 export async function sendReminders(now = new Date()) {
-  const today = startOfUtcDay(now);
-  const horizon = new Date(today.getTime() + 4 * DAY);
-  const items = await Item.find({
-    'job.deadline': { $gte: today, $lt: horizon },
-    status: { $nin: ['applied', 'archived'] },
-  }).lean();
-
-  const byUser = new Map();
-  for (const item of items) {
-    const daysLeft = Math.round((startOfUtcDay(new Date(item.job.deadline)) - today) / DAY);
-    if (!byUser.has(String(item.userId))) byUser.set(String(item.userId), []);
-    byUser.get(String(item.userId)).push({ item, daysLeft });
-  }
-
+  const { due, byId } = await findDueReminders(now);
   let sent = 0;
-  for (const [userId, entries] of byUser) {
-    const user = await User.findById(userId).lean();
-    if (!user) continue;
-    const wanted = user.settings?.remindDaysBefore || [3, 1];
-    const due = [];
+  for (const [userId, entries] of due) {
+    const user = byId.get(userId);
+    if (!user?.settings?.emailReminders) continue;
+
+    // Keep only reminders not sent before (the unique index makes this safe to run twice).
+    const fresh = [];
     for (const e of entries) {
-      if (!wanted.includes(e.daysLeft)) continue;
       try {
-        // The unique index makes sure no reminder is sent twice.
-        await ReminderSent.create({ userId, itemId: e.item._id, daysBefore: e.daysLeft });
-        due.push(e);
+        await ReminderSent.create({ userId, itemId: e.item._id, kind: e.kind, daysBefore: e.daysLeft });
+        fresh.push(e);
       } catch (err) {
         if (err.code !== 11000) throw err;
       }
     }
-    if (!due.length || !user.settings?.emailReminders) continue;
+    if (!fresh.length) continue;
 
-    const lines = due
-      .sort((a, b) => a.daysLeft - b.daysLeft)
-      .map(({ item, daysLeft }) => {
-        const what = [item.job?.role, item.job?.company].filter(Boolean).join(' at ') || item.content?.title || 'Saved item';
-        const when = daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`;
-        return `• ${what} — closes ${when}\n  ${item.input?.url || ''}`;
-      });
+    const name = (item) => [item.job?.role, item.job?.company].filter(Boolean).join(' at ') || item.content?.title || 'Saved item';
+    const link = (item) => `${config.appUrl}/?item=${item._id}`;
+    const events = fresh.filter((e) => e.kind === 'event').sort((a, b) => a.daysLeft - b.daysLeft);
+    const deadlines = fresh.filter((e) => e.kind === 'deadline').sort((a, b) => a.daysLeft - b.daysLeft);
+
+    const parts = [];
+    if (events.length) {
+      parts.push('Coming up:\n' + events.map(({ item, daysLeft }) =>
+        `• ${item.event.title} (${name(item)}) — ${inDays(daysLeft)}, ${formatEventTime(item.event)}\n  ${link(item)}`).join('\n'));
+    }
+    if (deadlines.length) {
+      parts.push('Closing soon:\n' + deadlines.map(({ item, daysLeft }) =>
+        `• ${name(item)} — closes ${inDays(daysLeft)}\n  ${link(item)}`).join('\n'));
+    }
+    const count = fresh.length;
+    const today = events.some((e) => e.daysLeft === 0);
     await sendMail({
       to: user.email,
-      subject: `Sortbox: ${due.length} deadline${due.length > 1 ? 's' : ''} coming up`,
-      text: `Hi ${user.name || 'there'},\n\nThese saved items close soon:\n\n${lines.join('\n')}\n\nOpen Sortbox: ${config.appUrl}/upcoming\n`,
+      subject: today
+        ? `Sortbox: ${events.find((e) => e.daysLeft === 0).item.event.title} today`
+        : `Sortbox: ${count} reminder${count > 1 ? 's' : ''} coming up`,
+      text: `Hi ${user.name || 'there'},\n\n${parts.join('\n\n')}\n\nOpen Sortbox: ${config.appUrl}/upcoming\n`,
     });
     sent++;
   }
@@ -71,7 +117,8 @@ export function msUntilNextRun(now = new Date()) {
   return next - now;
 }
 
-// Simple in-process scheduler (used when there is no Redis).
+// In-process scheduler (works while the server is awake). On hosts that sleep (Render free),
+// the daily GitHub Actions job calls POST /api/v1/cron/reminders instead.
 export function startReminderTimer() {
   const schedule = () => {
     setTimeout(async () => {

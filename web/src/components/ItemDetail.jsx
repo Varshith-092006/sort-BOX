@@ -4,7 +4,7 @@ import { ChevronLeft, ExternalLink, Pin, PinOff, RotateCw, Trash2, X } from 'luc
 import { useItem, useUpdateItem } from '../features/hooks.js';
 import { SOURCES, STATUSES, TYPES, JOB_TYPES, areaShort } from '../lib/constants.js';
 import { isoDate, timeAgo } from '../lib/format.js';
-import { CategoryChip, DeadlineChip } from './CategoryChip.jsx';
+import { CategoryChip, DeadlineChip, EventChip } from './CategoryChip.jsx';
 import { SourceIcon } from './SourceIcon.jsx';
 import { useUi } from './UiContext.jsx';
 import { useToast } from './Toasts.jsx';
@@ -180,6 +180,24 @@ export function ItemDetail({ id }) {
             <div className="detail-row">
               <span>Type</span>
               <span>{TYPES[item.ai.type]}</span>
+            </div>
+          )}
+          {item.event && (
+            <div className="detail-row">
+              <span>Event</span>
+              <span style={{ display: 'grid', gap: 4 }}>
+                <span>
+                  <b style={{ fontWeight: 500 }}>{item.event.title}</b> ·{' '}
+                  {new Date(item.event.at).toLocaleString(undefined, {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    ...(item.event.hasTime ? { hour: 'numeric', minute: '2-digit' } : {}),
+                  })}
+                </span>
+                <EventChip event={item.event} />
+              </span>
             </div>
           )}
           {(isJob || item.job?.deadline) && (

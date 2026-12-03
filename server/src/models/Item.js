@@ -52,6 +52,12 @@ const itemSchema = new mongoose.Schema(
       location: String,
       deadline: Date,
     },
+    // Something to attend at a set time: an interview, orientation session, online test, webinar...
+    event: {
+      title: String,
+      at: Date, // date and time (India time when no zone is given)
+      hasTime: Boolean, // false = only the day is known
+    },
     status: { type: String, enum: STATUSES, default: 'to_watch' },
     pipeline: { type: String, enum: PIPELINE, default: 'queued' },
     pipelineError: String,

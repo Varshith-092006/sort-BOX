@@ -30,10 +30,12 @@ const reminderSentSchema = new mongoose.Schema(
   {
     userId: { type: ObjectId, required: true },
     itemId: { type: ObjectId, required: true },
+    kind: { type: String, enum: ["deadline", "event"], default: "deadline" },
     daysBefore: { type: Number, required: true },
     sentAt: { type: Date, default: Date.now },
   },
   { collection: 'reminders_sent' },
 );
-reminderSentSchema.index({ itemId: 1, daysBefore: 1 }, { unique: true });
+// One reminder per item, per kind (deadline or event), per "days before".
+reminderSentSchema.index({ itemId: 1, kind: 1, daysBefore: 1 }, { unique: true });
 export const ReminderSent = mongoose.model('ReminderSent', reminderSentSchema);

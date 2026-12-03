@@ -51,3 +51,30 @@ export function itemImage(item) {
   if (item?.input?.kind === 'image' && item.input.hasFile) return `/api/v1/items/${item.id}/file`;
   return item?.content?.thumbnailUrl || null;
 }
+
+// "Today 8:30 PM", "Tomorrow", "Fri 12 Dec, 10:00 AM" for an event { at, hasTime }.
+export function eventWhen(event) {
+  if (!event?.at) return '';
+  const at = new Date(event.at);
+  const days = daysUntil(at);
+  const time = event.hasTime ? at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
+  const day =
+    days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : at.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return [day, time].filter(Boolean).join(days > 1 && time ? ', ' : ' ');
+}
+
+// Chip for an upcoming event; null once it is over.
+export function eventChip(event) {
+  if (!event?.at) return null;
+  const at = new Date(event.at);
+  if (at.getTime() < Date.now() - 60 * 60 * 1000) return null; // ended more than an hour ago
+  const days = daysUntil(at);
+  return { text: `${event.title} · ${eventWhen(event)}`, tone: days <= 0 ? 'danger' : days <= 1 ? 'warn' : 'muted', days };
+}
+
+// The soonest upcoming date of an item (deadline or event), for sorting and grouping.
+export function nextDate(item) {
+  const dates = [item.job?.deadline, item.event?.at].filter(Boolean).map((d) => new Date(d));
+  const future = dates.filter((d) => daysUntil(d) >= 0);
+  return (future.length ? future : dates).sort((a, b) => a - b)[0] || null;
+}

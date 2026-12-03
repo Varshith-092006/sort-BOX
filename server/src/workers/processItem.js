@@ -118,7 +118,8 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
   // source filters (Email, Instagram, ...) find them.
   if (result) {
     const fromUpload = item.source === 'note' && ['image', 'text', 'pdf'].includes(item.input.kind);
-    if (fromUpload && result.cameFrom) item.source = result.cameFrom;
+    // "web" says nothing for text that has no link, so keep it as a note then.
+    if (fromUpload && result.cameFrom && result.cameFrom !== 'web') item.source = result.cameFrom;
     const headerLikeTitle = /^\s*(from|to|subject|date|cc)\s*:/i.test(item.content.title || '');
     const useAiTitle =
       item.input.kind === 'image' || !item.content.title || headerLikeTitle || (fromUpload && result.cameFrom === 'email');
@@ -198,6 +199,13 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
       // keep a deadline the user typed by hand
       deadline: item.job?.deadline || (written ? new Date(written + 'T00:00:00Z') : null),
     };
+  }
+
+  // Something to attend (interview, session, test...). Times are India time (IST, +05:30).
+  if (result.event) {
+    const { title, date, time } = result.event;
+    const at = new Date(`${date}T${time || '00:00'}:00+05:30`);
+    if (!Number.isNaN(at.getTime())) item.event = { title, at, hasTime: !!time };
   }
 
   // ---- Step 5: embedding for search (failure is fine: keyword search still works) ----

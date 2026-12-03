@@ -59,6 +59,8 @@ export const config = {
   // CloudMailin (free): your address, e.g. abc123@cloudmailin.net, and a secret for the webhook URL.
   cloudmailinAddress: (env.CLOUDMAILIN_ADDRESS || '').trim().toLowerCase(),
   inboundEmailSecret: env.INBOUND_EMAIL_SECRET || '',
+  // Key for POST /api/v1/cron/reminders (called daily by GitHub Actions). Falls back to INBOUND_EMAIL_SECRET.
+  cronSecret: env.CRON_SECRET || env.INBOUND_EMAIL_SECRET || '',
   mailgunSigningKey: env.MAILGUN_SIGNING_KEY || '',
 
   useAtlasVector: env.USE_ATLAS_VECTOR === 'true',
