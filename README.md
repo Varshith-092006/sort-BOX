@@ -64,6 +64,16 @@ web/src/
   styles/tokens.css     every color as a CSS variable (light + dark)
 ```
 
+## Forwarding emails (free, with CloudMailin)
+
+1. Sign up at https://www.cloudmailin.com (free plan: 10,000 emails/month, no credit card, no domain).
+2. Create an address. You get something like `abc123@cloudmailin.net`.
+3. Set its **Target** to `https://YOUR-SITE/api/v1/inbound/cloudmailin?key=YOUR_SECRET` and the
+   **POST format** to **JSON (Normalized)**.
+4. Add `CLOUDMAILIN_ADDRESS` and `INBOUND_EMAIL_SECRET` (the same secret) to your server's environment.
+5. Each user then sees their private address in Settings, e.g. `abc123+u-8f3k2@cloudmailin.net`.
+   Emails sent from a user's own login address to the plain `abc123@cloudmailin.net` are saved too.
+
 ## Keyboard shortcuts
 
 `/` search · `N` new save · `Ctrl+V` paste a link anywhere to save it · `J`/`K` next/previous ·

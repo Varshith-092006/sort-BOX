@@ -20,10 +20,15 @@ export function useInstallPrompt() {
   return prompt;
 }
 
+export function forwardingAddress(user, authConfig) {
+  return authConfig?.inboundAddress ? authConfig.inboundAddress.replace('{key}', user.inboundEmailKey) : null;
+}
+
 export function ForwardingEmail({ user }) {
   const { data } = useAuthConfig();
   const [copied, setCopied] = useState(false);
-  const address = `${user.inboundEmailKey}@${data?.inboundDomain || 'in.sortbox.app'}`;
+  const address = forwardingAddress(user, data);
+  if (!address) return null;
   return (
     <div className="copy-row">
       <input className="input mono" readOnly value={address} aria-label="Your forwarding email" />
@@ -48,8 +53,22 @@ export function EmailSaving({ user }) {
   if (data?.inboundEnabled) {
     return (
       <>
-        <p className="muted" style={{ fontSize: 14 }}>Forward job mails and newsletters to your private address:</p>
+        <p className="muted" style={{ fontSize: 14 }}>
+          Forward any email to your private address and it is saved and sorted. Keep this address to yourself.
+        </p>
         <ForwardingEmail user={user} />
+        <ul className="tips">
+          <li>
+            <b>One email:</b> open it in Gmail, tap <b>Forward</b>, paste this address, send.
+          </li>
+          <li>
+            <b>Automatically</b> (e.g. every mail from Unstop or LinkedIn Jobs): in Gmail on a computer, go to
+            Settings → <b>Forwarding and POP/IMAP</b> → <b>Add a forwarding address</b> and paste this address.
+            Gmail sends a confirmation email: it appears in Sortbox, open it and click the link. Then create a
+            filter (search box → <b>Show search options</b> → e.g. From: <i>unstop.com</i> → <b>Create filter</b> →{' '}
+            <b>Forward it to</b> this address).
+          </li>
+        </ul>
       </>
     );
   }

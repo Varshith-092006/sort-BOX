@@ -11,6 +11,7 @@ import { classify } from '../ai/classify.js';
 import { resolveCategory } from '../ai/resolveCategory.js';
 import { cosine, embedOne } from '../ai/embed.js';
 import { trimForAi, nameKey } from '../lib/text.js';
+import { findDeadline } from '../lib/dates.js';
 import { createCategory, refreshCounts } from '../services/categories.js';
 import { notifyItem } from '../services/items.js';
 
@@ -170,7 +171,6 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
     categoryHint = decision.category._id; // pre-select the best guess in Needs review
   }
 
-  const isJob = JOB_TYPES.includes(result.type) && result.job;
   item.ai = {
     summary: result.summary,
     type: result.type,
@@ -186,13 +186,17 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
   item.categoryId = categoryId;
   item.categoryHint = categoryHint;
   item.categoryHintName = categoryHintName;
-  if (isJob) {
+  if (JOB_TYPES.includes(result.type)) {
+    const job = result.job || {};
+    // The AI sometimes misses a deadline that is clearly written ("registrations close on
+    // 22 December 2026"); then look for one next to words like "apply by" / "close on".
+    const written = job.deadline || findDeadline(`${item.content.title}\n${item.input.userNote}\n${trimmed}`);
     item.job = {
-      company: result.job.company || '',
-      role: result.job.role || '',
-      location: result.job.location || '',
+      company: job.company || '',
+      role: job.role || '',
+      location: job.location || '',
       // keep a deadline the user typed by hand
-      deadline: item.job?.deadline || (result.job.deadline ? new Date(result.job.deadline + 'T00:00:00Z') : null),
+      deadline: item.job?.deadline || (written ? new Date(written + 'T00:00:00Z') : null),
     };
   }
 

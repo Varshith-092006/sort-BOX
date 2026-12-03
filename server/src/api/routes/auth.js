@@ -26,8 +26,16 @@ const signupSchema = z.object({
 const loginSchema = z.object({ email: z.email(), password: z.string().min(1).max(200) });
 
 router.get('/config', (_req, res) => {
-  // Forwarding email only works once an inbound-email service (Mailgun) is set up.
-  res.json({ googleClientId: config.googleClientId || null, inboundDomain: config.inboundDomain, inboundEnabled: !!config.mailgunSigningKey });
+  // Forwarding email only works once an inbound-email service is set up.
+  // inboundAddress is a template: {key} becomes the user's private key (u-xxxxxxxx).
+  let inboundAddress = null;
+  if (config.cloudmailinAddress && config.inboundEmailSecret) {
+    const [local, domain] = config.cloudmailinAddress.split('@');
+    inboundAddress = local + '+{key}@' + domain;
+  } else if (config.mailgunSigningKey) {
+    inboundAddress = '{key}@' + config.inboundDomain;
+  }
+  res.json({ googleClientId: config.googleClientId || null, inboundEnabled: !!inboundAddress, inboundAddress });
 });
 
 router.post('/signup', authLimiter, async (req, res) => {

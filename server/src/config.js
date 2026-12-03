@@ -56,6 +56,9 @@ export const config = {
   smtpUrl: env.SMTP_URL || '',
   mailFrom: env.MAIL_FROM || 'Sortbox <reminders@sortbox.local>',
   inboundDomain: env.INBOUND_EMAIL_DOMAIN || 'in.sortbox.app',
+  // CloudMailin (free): your address, e.g. abc123@cloudmailin.net, and a secret for the webhook URL.
+  cloudmailinAddress: (env.CLOUDMAILIN_ADDRESS || '').trim().toLowerCase(),
+  inboundEmailSecret: env.INBOUND_EMAIL_SECRET || '',
   mailgunSigningKey: env.MAILGUN_SIGNING_KEY || '',
 
   useAtlasVector: env.USE_ATLAS_VECTOR === 'true',

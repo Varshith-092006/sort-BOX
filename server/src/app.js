@@ -20,8 +20,12 @@ export function createApp() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  app.use(express.json({ limit: '200kb' }));
-  app.use(express.urlencoded({ extended: false, limit: '200kb' }));
+  // Forwarded emails can be bigger, so the inbound routes read their own bodies.
+  const jsonBody = express.json({ limit: '200kb' });
+  const formBody = express.urlencoded({ extended: false, limit: '200kb' });
+  const isInbound = (req) => req.path.startsWith('/api/v1/inbound/');
+  app.use((req, res, next) => (isInbound(req) ? next() : jsonBody(req, res, next)));
+  app.use((req, res, next) => (isInbound(req) ? next() : formBody(req, res, next)));
   app.use(cookieParser());
 
   // Basic security headers.
