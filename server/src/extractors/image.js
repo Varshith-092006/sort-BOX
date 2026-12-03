@@ -14,9 +14,10 @@ async function getWorker() {
   return workerPromise;
 }
 
-export async function extractImageFile(filePath, originalName) {
+// `image` is a Buffer (or a file path) of the uploaded screenshot.
+export async function extractImageFile(image, originalName) {
   const worker = await getWorker();
-  const { data } = await worker.recognize(filePath);
+  const { data } = await worker.recognize(image);
   const text = (data.text || '').trim();
   const title = text.split('\n').find((l) => l.trim().length > 3)?.trim().slice(0, 100) || originalName || 'Screenshot';
   return { title, text, author: '', thumbnailUrl: '', publishedAt: null, extra: { ocr: true } };

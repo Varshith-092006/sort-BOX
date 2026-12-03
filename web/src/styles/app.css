@@ -1556,3 +1556,35 @@ input[type='checkbox'] {
     width: 34px;
   }
 }
+
+/* Uploaded screenshots */
+.screenshot {
+  display: flex;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.screenshot img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+.screenshot-missing {
+  display: none;
+  padding: 24px 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.screenshot.missing img {
+  display: none;
+}
+.screenshot.missing .screenshot-missing {
+  display: block;
+}
+/* In cards, show the top of a tall screenshot instead of its middle */
+.thumb img[src^='/api/v1/items/'] {
+  object-position: top;
+}

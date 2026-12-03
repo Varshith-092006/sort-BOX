@@ -5,7 +5,7 @@ import { Item } from '../../models/Item.js';
 import { Category } from '../../models/Category.js';
 import { User } from '../../models/User.js';
 import { ingest, serializeItem, POPULATE } from '../../services/items.js';
-import { upload, fileFields } from '../upload.js';
+import { upload, storeUpload } from '../upload.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -112,7 +112,8 @@ router.post('/share-target', upload.single('file'), async (req, res) => {
   try {
     let result;
     if (req.file) {
-      result = await ingest(userId, { ...fileFields(req.file), note: [title, text].filter(Boolean).join(' ').slice(0, 1000) });
+      const fields = await storeUpload(req.file, userId);
+      result = await ingest(userId, { ...fields, note: [title, text].filter(Boolean).join(' ').slice(0, 1000) });
     } else {
       // Many apps put the link inside "text" instead of "url".
       result = await ingest(userId, { url: url || undefined, text: [text, url ? '' : title].filter(Boolean).join('\n') || title });

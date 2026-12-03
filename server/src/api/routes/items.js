@@ -1,6 +1,4 @@
 import { Router } from 'express';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Item, STATUSES, TYPES, PIPELINE } from '../../models/Item.js';
@@ -11,8 +9,8 @@ import { enqueueItem } from '../../lib/queue.js';
 import { publishItemEvent, subscribeUser } from '../../lib/events.js';
 import { ingest, serializeItem, loadItem, notifyItem, ownCategory, POPULATE } from '../../services/items.js';
 import { createCategory, refreshCounts } from '../../services/categories.js';
-import { uploadsDir } from '../../extractors/index.js';
-import { upload, fileFields } from '../upload.js';
+import { deleteUploads, sendUpload } from '../../lib/files.js';
+import { upload, storeUpload } from '../upload.js';
 import { HttpError } from '../middleware/errors.js';
 
 const router = Router();
@@ -39,7 +37,14 @@ router.post('/', async (req, res) => {
 router.post('/upload', upload.single('file'), async (req, res) => {
   if (!req.file) throw new HttpError(400, 'Choose an image or a PDF');
   const note = typeof req.body?.note === 'string' ? req.body.note.slice(0, 1000) : '';
-  const { item } = await ingest(req.userId, { ...fileFields(req.file), note });
+  const fields = await storeUpload(req.file, req.userId);
+  let item;
+  try {
+    ({ item } = await ingest(req.userId, { ...fields, note }));
+  } catch (err) {
+    await deleteUploads([{ input: fields }]); // e.g. daily limit reached: don't keep the file
+    throw err;
+  }
   res.status(201).json({ item: serializeItem(item), duplicate: false });
 });
 
@@ -145,7 +150,7 @@ router.post('/bulk', async (req, res) => {
   const touched = items.map((i) => i.categoryId);
 
   if (body.action === 'delete') {
-    await removeFiles(items);
+    await deleteUploads(items);
     await Item.deleteMany({ _id: { $in: items.map((i) => i._id) } });
     items.forEach((i) => publishItemEvent({ userId: req.userId, type: 'item.deleted', itemId: String(i._id) }));
   } else if (body.action === 'status') {
@@ -175,7 +180,8 @@ router.get('/:id/file', async (req, res) => {
   res.set('content-type', item.input.fileMime);
   res.set('content-disposition', 'inline');
   res.set('x-content-type-options', 'nosniff');
-  res.sendFile(path.join(uploadsDir(), path.basename(item.input.fileName)));
+  res.set('cache-control', 'private, max-age=86400');
+  if (!(await sendUpload(item, res))) throw new HttpError(404, 'This file is no longer available');
 });
 
 // Moving an item writes a correction, so the AI learns from it (Section 3.8).
@@ -256,18 +262,10 @@ router.post('/:id/retry', async (req, res) => {
   res.json({ item: serializeItem(await loadItem(req.userId, item._id)) });
 });
 
-async function removeFiles(items) {
-  await Promise.all(
-    items
-      .filter((i) => i.input?.fileName)
-      .map((i) => fs.rm(path.join(uploadsDir(), path.basename(i.input.fileName)), { force: true })),
-  );
-}
-
 router.delete('/:id', async (req, res) => {
   const item = await Item.findOne({ _id: req.params.id, userId: req.userId });
   if (!item) throw new HttpError(404, 'Item not found');
-  await removeFiles([item]);
+  await deleteUploads([item]);
   await item.deleteOne();
   await refreshCounts(req.userId, [item.categoryId]);
   publishItemEvent({ userId: req.userId, type: 'item.deleted', itemId: String(item._id) });

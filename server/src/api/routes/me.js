@@ -1,6 +1,4 @@
 import { Router } from 'express';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { z } from 'zod';
 import { User } from '../../models/User.js';
 import { Category } from '../../models/Category.js';
@@ -8,7 +6,7 @@ import { Item } from '../../models/Item.js';
 import { Correction, ReminderSent } from '../../models/misc.js';
 import { PACKS } from '../../starterPacks.js';
 import { seedPacks } from '../../services/categories.js';
-import { uploadsDir } from '../../extractors/index.js';
+import { deleteUploads } from '../../lib/files.js';
 import { HttpError } from '../middleware/errors.js';
 import { clearSessionCookie } from '../middleware/auth.js';
 
@@ -71,9 +69,9 @@ router.patch('/', async (req, res) => {
 // Delete account: removes all items, categories, corrections and uploaded files.
 router.delete('/', async (req, res) => {
   const files = await Item.find({ userId: req.userId, 'input.fileName': { $exists: true, $ne: null } })
-    .select('input.fileName')
+    .select('input.fileName input.fileStorage')
     .lean();
-  await Promise.all(files.map((f) => fs.rm(path.join(uploadsDir(), f.input.fileName), { force: true })));
+  await deleteUploads(files);
   await Promise.all([
     Item.deleteMany({ userId: req.userId }),
     Category.deleteMany({ userId: req.userId }),

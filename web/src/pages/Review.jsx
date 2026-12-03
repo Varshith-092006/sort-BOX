@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { useCategories, useReviewItems, useUpdateItem } from '../features/hooks.js';
 import { SOURCES, areaShort } from '../lib/constants.js';
-import { timeAgo } from '../lib/format.js';
+import { itemImage, timeAgo } from '../lib/format.js';
 import { SourceIcon } from '../components/SourceIcon.jsx';
 import { useUi } from '../components/UiContext.jsx';
 import { useToast } from '../components/Toasts.jsx';
@@ -88,7 +88,7 @@ export function Review() {
         <section className="panel review-card" aria-live="polite">
           <div style={{ display: 'flex', gap: 12, alignItems: 'start' }}>
             <div className="thumb" style={{ width: 120, flexShrink: 0 }}>
-              {item.content.thumbnailUrl ? <img src={item.content.thumbnailUrl} alt="" referrerPolicy="no-referrer" /> : <SourceIcon item={item} size={22} />}
+              {itemImage(item) ? <img src={itemImage(item)} alt="" referrerPolicy="no-referrer" /> : <SourceIcon item={item} size={22} />}
             </div>
             <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
               <b style={{ fontSize: 15 }}>{item.content.title || item.input.canonicalUrl || 'Saved item'}</b>

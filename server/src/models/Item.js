@@ -21,6 +21,7 @@ const itemSchema = new mongoose.Schema(
       text: String, // pasted text or email body
       fileName: String, // uploaded image/pdf, stored with a random name
       fileMime: String,
+      fileStorage: { type: String, enum: ["disk", "db"], default: "disk" }, // db = MongoDB GridFS
       userNote: { type: String, default: '' },
     },
     source: { type: String, enum: SOURCES, default: 'web' },

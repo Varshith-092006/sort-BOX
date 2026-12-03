@@ -102,13 +102,19 @@ export function ItemDetail({ id }) {
       </div>
 
       <div className="detail-body">
-        {item.content.thumbnailUrl ? (
+        {item.input.kind === 'image' && fileUrl ? (
+          // Uploaded screenshot: show all of it (tap to open full size)
+          <a className="screenshot" href={fileUrl} target="_blank" rel="noopener noreferrer" title="Open full size">
+            <img
+              src={fileUrl}
+              alt={item.content.title || 'Screenshot'}
+              onError={(e) => e.currentTarget.parentElement.classList.add('missing')}
+            />
+            <span className="screenshot-missing">This image is no longer available</span>
+          </a>
+        ) : item.content.thumbnailUrl ? (
           <div className="thumb">
             <img src={item.content.thumbnailUrl} alt={item.content.title || ''} referrerPolicy="no-referrer" />
-          </div>
-        ) : item.input.kind === 'image' && fileUrl ? (
-          <div className="thumb">
-            <img src={fileUrl} alt={item.content.title || 'Screenshot'} />
           </div>
         ) : null}
 

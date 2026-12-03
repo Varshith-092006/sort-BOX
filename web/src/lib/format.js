@@ -45,3 +45,9 @@ export function greeting() {
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
 }
+
+// The picture to show for an item: the uploaded screenshot itself, or the page's preview image.
+export function itemImage(item) {
+  if (item?.input?.kind === 'image' && item.input.hasFile) return `/api/v1/items/${item.id}/file`;
+  return item?.content?.thumbnailUrl || null;
+}

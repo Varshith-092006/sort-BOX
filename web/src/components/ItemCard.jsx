@@ -3,13 +3,13 @@
 import { memo, useRef, useState } from 'react';
 import { Check, Pin, RotateCw } from 'lucide-react';
 import { SOURCES, STATUSES, JOB_TYPES } from '../lib/constants.js';
-import { timeAgo } from '../lib/format.js';
+import { itemImage, timeAgo } from '../lib/format.js';
 import { SourceIcon } from './SourceIcon.jsx';
 import { CategoryChip, DeadlineChip } from './CategoryChip.jsx';
 
 function Thumb({ item }) {
   const [broken, setBroken] = useState(false);
-  const src = item.content?.thumbnailUrl;
+  const src = itemImage(item);
   return (
     <div className="thumb">
       {src && !broken ? (

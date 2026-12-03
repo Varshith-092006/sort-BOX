@@ -131,7 +131,7 @@ export async function ingest(userId, fields) {
   const source = fields.source || (canonicalUrl ? detectSource(canonicalUrl) : 'note');
   const item = await Item.create({
     userId,
-    input: { kind, url, canonicalUrl, text, userNote: note, fileName: fields.fileName, fileMime: fields.fileMime },
+    input: { kind, url, canonicalUrl, text, userNote: note, fileName: fields.fileName, fileMime: fields.fileMime, fileStorage: fields.fileStorage },
     source,
     content: fields.title ? { title: fields.title } : {},
     pipeline: 'queued',

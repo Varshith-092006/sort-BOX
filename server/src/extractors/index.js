@@ -1,16 +1,15 @@
 // Picks the right extractor for an item. Every extractor returns the same shape:
 // { title, text, author, thumbnailUrl, publishedAt, extra }
-import path from 'node:path';
-import { config } from '../config.js';
 import { ExtractCache } from '../models/misc.js';
 import { extractWeb } from './web.js';
 import { extractYoutube } from './youtube.js';
 import { extractInstagram } from './instagram.js';
 import { extractGithub } from './github.js';
-import { extractPdfFile } from './pdf.js';
+import { extractPdfBuffer } from './pdf.js';
 import { extractImageFile } from './image.js';
 
-export const uploadsDir = () => path.join(config.dataDir, 'uploads');
+import { readUpload } from '../lib/files.js';
+export { uploadsDir } from '../lib/files.js';
 
 function fromText(text, title) {
   const firstLine = String(text || '').split('\n').find((l) => l.trim()) || '';
@@ -70,9 +69,9 @@ export async function extractContent(item) {
       return page;
     }
     case 'image':
-      return extractImageFile(path.join(uploadsDir(), input.fileName), item.content?.title);
+      return extractImageFile(await readUpload(item), item.content?.title);
     case 'pdf':
-      return extractPdfFile(path.join(uploadsDir(), input.fileName), item.content?.title);
+      return extractPdfBuffer(await readUpload(item), item.content?.title);
     case 'email':
       return fromText(input.text, item.content?.title);
     default:
