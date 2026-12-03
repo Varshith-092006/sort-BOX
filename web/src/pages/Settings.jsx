@@ -5,7 +5,7 @@ import { Download, LogOut } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { BRANCHES } from '../lib/constants.js';
 import { useMe, useUpdateMe } from '../features/hooks.js';
-import { ForwardingEmail, useInstallPrompt } from './Onboarding.jsx';
+import { EmailSaving, useInstallPrompt } from './Onboarding.jsx';
 import { useToast } from '../components/Toasts.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 
@@ -103,8 +103,8 @@ export function Settings() {
 
       <section className="panel" style={{ display: 'grid', gap: 12 }}>
         <b>Ways to save</b>
-        <p className="muted" style={{ fontSize: 14 }}>Forward emails (job mails, newsletters) to your private address:</p>
-        <ForwardingEmail user={user} />
+        <b style={{ fontSize: 14 }}>Emails</b>
+        <EmailSaving user={user} />
         {install && (
           <button className="btn" style={{ justifySelf: 'start' }} onClick={() => install.prompt()}>
             Install the app (adds Sortbox to the Share menu on Android)

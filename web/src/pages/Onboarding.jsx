@@ -41,6 +41,35 @@ export function ForwardingEmail({ user }) {
   );
 }
 
+// How to save emails. Shows the private forwarding address only when the server
+// can actually receive email; otherwise explains the ways that work today.
+export function EmailSaving({ user }) {
+  const { data } = useAuthConfig();
+  if (data?.inboundEnabled) {
+    return (
+      <>
+        <p className="muted" style={{ fontSize: 14 }}>Forward job mails and newsletters to your private address:</p>
+        <ForwardingEmail user={user} />
+      </>
+    );
+  }
+  return (
+    <ul className="tips">
+      <li>
+        <b>Phone:</b> in Gmail, press and hold the email text, tap <b>Select all</b>, then <b>Share → Sortbox</b>{' '}
+        (install the app first).
+      </li>
+      <li>
+        <b>Computer:</b> open the email, press <kbd>Ctrl</kbd> + <kbd>A</kbd>, <kbd>Ctrl</kbd> + <kbd>C</kbd>, then
+        paste it into <b>Save</b>. Sortbox works out that it is an email.
+      </li>
+      <li>
+        <b>Screenshot:</b> upload a screenshot of the email. Sortbox reads the text and files it under Email.
+      </li>
+    </ul>
+  );
+}
+
 export function Onboarding() {
   const navigate = useNavigate();
   const { data: user } = useMe();
@@ -164,9 +193,8 @@ export function Onboarding() {
             </p>
           </div>
           <div className="panel" style={{ display: 'grid', gap: 8 }}>
-            <b>Forward emails</b>
-            <p className="muted" style={{ fontSize: 14 }}>Forward job mails to your private address:</p>
-            <ForwardingEmail user={user} />
+            <b>Save emails</b>
+            <EmailSaving user={user} />
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
             <button className="btn" onClick={() => setStep(2)}>

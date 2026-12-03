@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { AREAS } from '../models/Category.js';
 import { TYPES } from '../models/Item.js';
 
+// Apps a screenshot or pasted text can come from (same names as the item's "source").
+export const ORIGINS = ['email', 'instagram', 'youtube', 'linkedin', 'whatsapp', 'telegram', 'x', 'chatgpt', 'claude', 'github', 'unstop', 'substack', 'web'];
+
 // Models sometimes copy the "area / Name - description" format of the category list.
 // Keep only the name: "learning / DevOps - containers" -> "DevOps".
 export function cleanCategoryName(raw) {
@@ -35,6 +38,10 @@ export const classificationSchema = z.object({
     .optional(),
   confidence: z.number().min(0).max(1),
   reason: z.string().max(200).nullable().optional(),
+  // For screenshots and pasted text: a clean title and the app it came from.
+  // Both are optional and never make the reply invalid.
+  title: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : null), z.string().nullable()).optional(),
+  cameFrom: z.preprocess((v) => (ORIGINS.includes(String(v).toLowerCase()) ? String(v).toLowerCase() : null), z.string().nullable()).optional(),
 });
 
 // Models sometimes wrap JSON in ```json fences. Take the first {...} block.

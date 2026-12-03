@@ -1,19 +1,39 @@
 // Item card anatomy (Section 12.8): thumbnail, title (2 lines), one-line summary,
 // area · category chip + tags, source · author · time, status.
-import { memo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Check, Pin, RotateCw } from 'lucide-react';
 import { SOURCES, STATUSES, JOB_TYPES } from '../lib/constants.js';
 import { itemImage, timeAgo } from '../lib/format.js';
 import { SourceIcon } from './SourceIcon.jsx';
 import { CategoryChip, DeadlineChip } from './CategoryChip.jsx';
 
-function Thumb({ item }) {
+// Free servers can be slow to wake up, so a failed image is retried a few times
+// (after 2, 4 and 6 seconds) before showing the icon instead.
+const IMAGE_RETRIES = 3;
+
+function Thumb({ item, eager }) {
+  const base = itemImage(item);
+  const [attempt, setAttempt] = useState(0);
   const [broken, setBroken] = useState(false);
-  const src = itemImage(item);
+  const timer = useRef(null);
+
+  // A different image (e.g. the item was just sorted) gets a fresh start.
+  useEffect(() => {
+    setAttempt(0);
+    setBroken(false);
+    return () => clearTimeout(timer.current);
+  }, [base]);
+
+  const onError = () => {
+    if (attempt >= IMAGE_RETRIES) return setBroken(true);
+    timer.current = setTimeout(() => setAttempt((a) => a + 1), 2000 * (attempt + 1));
+  };
+
+  const src = base && attempt ? `${base}${base.includes('?') ? '&' : '?'}retry=${attempt}` : base;
   return (
     <div className="thumb">
       {src && !broken ? (
-        <img src={src} alt={item.content?.title || ''} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        <img key={src} src={src} alt={item.content?.title || ''} loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={onError} />
       ) : (
         <SourceIcon item={item} size={22} />
       )}
@@ -21,7 +41,7 @@ function Thumb({ item }) {
   );
 }
 
-function ItemCardInner({ item, selected, checked, onOpen, onToggleCheck, onRetry, onSortMyself, onSwipeRight, onSwipeLeft }) {
+function ItemCardInner({ item, eager, selected, checked, onOpen, onToggleCheck, onRetry, onSortMyself, onSwipeRight, onSwipeLeft }) {
   const [dx, setDx] = useState(0);
   const start = useRef(null);
   const isJob = JOB_TYPES.includes(item.ai?.type) && item.job;
@@ -99,7 +119,7 @@ function ItemCardInner({ item, selected, checked, onOpen, onToggleCheck, onRetry
           <Check size={14} />
         </span>
       )}
-      <Thumb item={item} />
+      <Thumb item={item} eager={eager} />
       <div className="card-body">
         <div className="card-title">
           {item.pinned && <Pin size={13} style={{ marginRight: 4, verticalAlign: '-1px' }} aria-label="Pinned" />}

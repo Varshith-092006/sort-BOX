@@ -4,7 +4,7 @@ import { detectSource } from '../src/lib/detectSource.js';
 import { isPrivateIp, assertPublicUrl } from '../src/lib/safeFetch.js';
 import { resolveCategory } from '../src/ai/resolveCategory.js';
 import { classificationSchema, parseModelJson } from '../src/ai/schema.js';
-import { heuristicClassify } from '../src/ai/heuristic.js';
+import { heuristicClassify, guessOrigin } from '../src/ai/heuristic.js';
 import { findDeadline, parseDate } from '../src/lib/dates.js';
 import { reciprocalRankFusion } from '../src/api/routes/search.js';
 import { trimForAi } from '../src/lib/text.js';
@@ -116,6 +116,12 @@ describe('AI output schema', () => {
     expect(classificationSchema.parse({ ...good, category: 'research / Papers - academic' }).category).toBe('Papers');
     expect(classificationSchema.parse({ ...good, category: 'CI/CD' }).category).toBe('CI/CD');
   });
+  it('keeps a clean title and a known source app, and ignores unknown apps', () => {
+    const r = classificationSchema.parse({ ...good, title: '  Acme internship shortlisted ', cameFrom: 'Email' });
+    expect(r).toMatchObject({ title: 'Acme internship shortlisted', cameFrom: 'email' });
+    expect(classificationSchema.parse({ ...good, cameFrom: 'myspace' }).cameFrom).toBeNull();
+    expect(classificationSchema.parse(good).cameFrom).toBeUndefined();
+  });
   it('reads JSON wrapped in code fences', () => {
     expect(parseModelJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
   });
@@ -145,6 +151,10 @@ describe('offline sorter', () => {
     });
     expect(r).toMatchObject({ category: 'Internships', area: 'career', type: 'internship' });
     expect(r.job.deadline).toBe('2026-12-10');
+  });
+  it('guesses that a mail screenshot came from email', () => {
+    expect(guessOrigin('Inbox - Gmail\nFrom: hr@acme.com\nSubject: Shortlisted')).toBe('email');
+    expect(guessOrigin('Two pointers explained')).toBeNull();
   });
   it('is unsure about empty content', () => {
     expect(heuristicClassify({ categories: [], source: 'instagram', title: '', userNote: '', text: '' }).confidence).toBeLessThan(0.6);

@@ -1588,3 +1588,20 @@ input[type='checkbox'] {
 .thumb img[src^='/api/v1/items/'] {
   object-position: top;
 }
+
+/* Short how-to lists (e.g. saving emails) */
+.tips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.tips li {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg);
+}

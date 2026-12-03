@@ -102,10 +102,11 @@ export function ItemList({ items, loading, hasMore, onLoadMore, empty, grid = fa
         </div>
       )}
       <div className={`item-list${grid ? ' grid' : ''}`}>
-        {items.map((item) => (
+        {items.map((item, index) => (
           <ItemCard
             key={item.id}
             item={item}
+            eager={index < 8}
             selected={item.id === ui.selectedId}
             checked={checked.has(item.id)}
             onOpen={(i) => (checked.size ? toggle(i) : ui.selectItem(i.id))}

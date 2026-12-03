@@ -104,5 +104,19 @@ export function heuristicClassify({ categories, source, title, userNote, text })
     job: isJobLike ? { company: null, role: null, location: null, deadline } : null,
     confidence,
     reason: match ? `Matched keywords for ${category} (offline sorter)` : 'No strong keywords found (offline sorter)',
+    title: null,
+    cameFrom: guessOrigin(haystack),
   };
+}
+
+// Rough guess of which app a screenshot or pasted text came from.
+export function guessOrigin(text) {
+  const t = String(text || '');
+  if (/\b(gmail|outlook|inbox|compose|unsubscribe)\b/i.test(t) || /^\s*(from|to|subject)\s*:/im.test(t)) return 'email';
+  if (/\b(linkedin|connections?|endorse)\b/i.test(t)) return 'linkedin';
+  if (/\binstagram\b|\breels?\b/i.test(t)) return 'instagram';
+  if (/\bwhatsapp\b/i.test(t)) return 'whatsapp';
+  if (/\btelegram\b/i.test(t)) return 'telegram';
+  if (/\bchatgpt\b/i.test(t)) return 'chatgpt';
+  return null;
 }

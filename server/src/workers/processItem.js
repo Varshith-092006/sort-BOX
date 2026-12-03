@@ -103,12 +103,25 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
       categories,
       corrections,
       source: item.source,
+      kind: item.input.kind,
       title: item.content.title,
       userNote: item.input.userNote,
       text: trimmed,
     });
   } catch (err) {
     return fail('Sorting service', err);
+  }
+
+  // Screenshots and pasted text: use the AI's clean title (OCR's first line is often
+  // screen clutter like browser tabs) and record which app they came from, so the
+  // source filters (Email, Instagram, ...) find them.
+  if (result) {
+    const fromUpload = item.source === 'note' && ['image', 'text', 'pdf'].includes(item.input.kind);
+    if (fromUpload && result.cameFrom) item.source = result.cameFrom;
+    const headerLikeTitle = /^\s*(from|to|subject|date|cc)\s*:/i.test(item.content.title || '');
+    const useAiTitle =
+      item.input.kind === 'image' || !item.content.title || headerLikeTitle || (fromUpload && result.cameFrom === 'email');
+    if (result.title && useAiTitle) item.content.title = result.title;
   }
 
   if (!result) {
