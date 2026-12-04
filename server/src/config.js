@@ -54,6 +54,8 @@ export const config = {
   githubToken: env.GITHUB_TOKEN || '',
 
   smtpUrl: env.SMTP_URL || '',
+  // Brevo email API (free: 300/day). Needed on hosts that block SMTP, like Render's free plan.
+  brevoApiKey: env.BREVO_API_KEY || '',
   mailFrom: env.MAIL_FROM || 'Sortbox <reminders@sortbox.local>',
   inboundDomain: env.INBOUND_EMAIL_DOMAIN || 'in.sortbox.app',
   // CloudMailin (free): your address, e.g. abc123@cloudmailin.net, and a secret for the webhook URL.

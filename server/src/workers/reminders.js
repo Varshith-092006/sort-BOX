@@ -10,7 +10,7 @@
 import { Item } from '../models/Item.js';
 import { User } from '../models/User.js';
 import { ReminderSent } from '../models/misc.js';
-import { mailConfigured, sendMail } from '../lib/mail.js';
+import { mailConfigured, mailMode, sendMail } from '../lib/mail.js';
 import { config } from '../config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -67,12 +67,12 @@ export async function findDueReminders(now = new Date()) {
  * { mail: 'smtp', due: 2, alreadySent: 0, emailsSent: 1, failed: 0, errors: [] }
  */
 export async function sendReminders(now = new Date()) {
-  const report = { mail: mailConfigured() ? 'smtp' : 'not configured (SMTP_URL missing)', due: 0, alreadySent: 0, emailsSent: 0, failed: 0, errors: [] };
+  const report = { mail: mailMode() || 'not configured (BREVO_API_KEY / SMTP_URL missing)', due: 0, alreadySent: 0, emailsSent: 0, failed: 0, errors: [] };
   // On the live server, never mark reminders as sent when no email can actually go out.
   if (!mailConfigured() && config.isProd) {
     const { due } = await findDueReminders(now);
     report.due = [...due.values()].flat().length;
-    report.errors.push('SMTP_URL is not set on the server, so no email was sent.');
+    report.errors.push('No email service is set on the server (BREVO_API_KEY or SMTP_URL), so no email was sent.');
     console.warn('[reminders]', report.errors[0]);
     return report;
   }
