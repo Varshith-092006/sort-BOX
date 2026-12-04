@@ -44,8 +44,10 @@ router.post('/cron/reminders', async (req, res) => {
   const ok = config.cronSecret && given.length === config.cronSecret.length &&
     crypto.timingSafeEqual(Buffer.from(given), Buffer.from(config.cronSecret));
   if (!ok) return res.status(401).json({ error: 'Bad key' });
-  const sent = await sendReminders();
-  res.json({ ok: true, emailsSent: sent });
+  const report = await sendReminders();
+  // A non-200 answer makes the GitHub job fail and show why (e.g. SMTP_URL missing),
+  // and GitHub then emails you about the failed run.
+  res.status(report.errors.length ? 503 : 200).json({ ok: !report.errors.length, ...report });
 });
 
 // Counts per area, source and status for the home page.

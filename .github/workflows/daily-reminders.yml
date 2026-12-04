@@ -9,7 +9,11 @@ name: Daily reminders
 
 on:
   schedule:
+    # GitHub can start scheduled jobs late (sometimes hours), so there are two tries:
+    # 8:00 AM and 9:30 AM IST. The second one sends only what the first did not
+    # (each reminder is sent once).
     - cron: '30 2 * * *' # 02:30 UTC = 8:00 AM IST
+    - cron: '0 4 * * *' # 04:00 UTC = 9:30 AM IST
   workflow_dispatch:
 
 jobs:

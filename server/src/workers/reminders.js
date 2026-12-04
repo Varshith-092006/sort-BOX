@@ -10,7 +10,7 @@
 import { Item } from '../models/Item.js';
 import { User } from '../models/User.js';
 import { ReminderSent } from '../models/misc.js';
-import { sendMail } from '../lib/mail.js';
+import { mailConfigured, sendMail } from '../lib/mail.js';
 import { config } from '../config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -62,21 +62,36 @@ export async function findDueReminders(now = new Date()) {
   return { due, byId };
 }
 
+/**
+ * Sends the reminder digests. Returns a report of what happened, e.g.
+ * { mail: 'smtp', due: 2, alreadySent: 0, emailsSent: 1, failed: 0, errors: [] }
+ */
 export async function sendReminders(now = new Date()) {
+  const report = { mail: mailConfigured() ? 'smtp' : 'not configured (SMTP_URL missing)', due: 0, alreadySent: 0, emailsSent: 0, failed: 0, errors: [] };
+  // On the live server, never mark reminders as sent when no email can actually go out.
+  if (!mailConfigured() && config.isProd) {
+    const { due } = await findDueReminders(now);
+    report.due = [...due.values()].flat().length;
+    report.errors.push('SMTP_URL is not set on the server, so no email was sent.');
+    console.warn('[reminders]', report.errors[0]);
+    return report;
+  }
+
   const { due, byId } = await findDueReminders(now);
-  let sent = 0;
   for (const [userId, entries] of due) {
     const user = byId.get(userId);
+    report.due += entries.length;
     if (!user?.settings?.emailReminders) continue;
 
-    // Keep only reminders not sent before (the unique index makes this safe to run twice).
+    // Claim reminders not sent before (the unique index makes this safe to run twice).
     const fresh = [];
     for (const e of entries) {
       try {
-        await ReminderSent.create({ userId, itemId: e.item._id, kind: e.kind, daysBefore: e.daysLeft });
-        fresh.push(e);
+        const rec = await ReminderSent.create({ userId, itemId: e.item._id, kind: e.kind, daysBefore: e.daysLeft });
+        fresh.push({ ...e, rec });
       } catch (err) {
         if (err.code !== 11000) throw err;
+        report.alreadySent++;
       }
     }
     if (!fresh.length) continue;
@@ -97,16 +112,24 @@ export async function sendReminders(now = new Date()) {
     }
     const count = fresh.length;
     const today = events.some((e) => e.daysLeft === 0);
-    await sendMail({
-      to: user.email,
-      subject: today
-        ? `Sortbox: ${events.find((e) => e.daysLeft === 0).item.event.title} today`
-        : `Sortbox: ${count} reminder${count > 1 ? 's' : ''} coming up`,
-      text: `Hi ${user.name || 'there'},\n\n${parts.join('\n\n')}\n\nOpen Sortbox: ${config.appUrl}/upcoming\n`,
-    });
-    sent++;
+    try {
+      await sendMail({
+        to: user.email,
+        subject: today
+          ? `Sortbox: ${events.find((e) => e.daysLeft === 0).item.event.title} today`
+          : `Sortbox: ${count} reminder${count > 1 ? 's' : ''} coming up`,
+        text: `Hi ${user.name || 'there'},\n\n${parts.join('\n\n')}\n\nOpen Sortbox: ${config.appUrl}/upcoming\n`,
+      });
+      report.emailsSent++;
+    } catch (err) {
+      // Sending failed: un-mark these reminders so the next run tries again.
+      await ReminderSent.deleteMany({ _id: { $in: fresh.map((e) => e.rec._id) } });
+      report.failed++;
+      report.errors.push(`Email to user ${userId} failed: ${err.message}`.slice(0, 300));
+      console.error('[reminders] email failed:', err.message);
+    }
   }
-  return sent;
+  return report;
 }
 
 // Milliseconds until the next 8:00 AM IST (02:30 UTC).
@@ -123,8 +146,8 @@ export function startReminderTimer() {
   const schedule = () => {
     setTimeout(async () => {
       try {
-        const n = await sendReminders();
-        console.log(`[reminders] sent ${n} digest(s)`);
+        const report = await sendReminders();
+        console.log('[reminders]', JSON.stringify(report));
       } catch (err) {
         console.error('[reminders] failed:', err);
       }

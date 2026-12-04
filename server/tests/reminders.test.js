@@ -53,8 +53,8 @@ describe('reminders', () => {
   });
 
   it('sends one email and never repeats the same reminder', async () => {
-    expect(await sendReminders(NOW)).toBe(1);
-    expect(await sendReminders(NOW)).toBe(0);
+    expect(await sendReminders(NOW)).toMatchObject({ due: 3, emailsSent: 1, alreadySent: 0, failed: 0 });
+    expect(await sendReminders(NOW)).toMatchObject({ due: 3, emailsSent: 0, alreadySent: 3 });
   });
 
   it('protects the cron endpoint with a key', async () => {
