@@ -10,6 +10,7 @@
     "start:worker": "node --env-file-if-exists=../.env src/workers/index.js",
     "test": "vitest run",
     "accuracy": "node --env-file-if-exists=../.env scripts/accuracy.js",
+    "backfill:thumbs": "node --env-file-if-exists=../.env scripts/backfill-thumbnails.js",
     "build": "echo \"Server is plain JavaScript: no build step needed\""
   },
   "dependencies": {

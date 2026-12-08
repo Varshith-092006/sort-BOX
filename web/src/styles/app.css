@@ -1634,3 +1634,15 @@ input[type='checkbox'] {
   color: var(--text);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
+
+/* A real thumbnail that is still loading sits invisibly on top of the default photo,
+   and only replaces it once it has loaded (so a dead link never shows as broken). */
+.thumb {
+  position: relative;
+}
+.thumb img.thumb-pending {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}

@@ -88,7 +88,7 @@ export function Review() {
         <section className="panel review-card" aria-live="polite">
           <div style={{ display: 'flex', gap: 12, alignItems: 'start' }}>
             <div className="thumb" style={{ width: 120, flexShrink: 0 }}>
-              {itemImage(item) ? <img src={itemImage(item)} alt="" referrerPolicy="no-referrer" /> : <SourceIcon item={item} size={22} />}
+              {itemImage(item) ? <img src={itemImage(item)} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} /> : <SourceIcon item={item} size={22} />}
             </div>
             <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
               <b style={{ fontSize: 15 }}>{item.content.title || item.input.canonicalUrl || 'Saved item'}</b>

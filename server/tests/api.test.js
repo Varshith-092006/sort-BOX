@@ -117,3 +117,27 @@ describe('items', () => {
     expect(res.text.split('\n')[0]).toContain('title');
   });
 });
+
+describe('stored thumbnails', () => {
+  it('serves a saved copy of the picture to its owner only', async () => {
+    const { Item } = await import('../src/models/Item.js');
+    const { saveUpload } = await import('../src/lib/files.js');
+    const agent = await newUser('thumb@example.com');
+    const { body } = await agent.post('/api/v1/items').send({ text: 'a note with a picture' }).expect(201);
+    const id = body.item.id;
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4a80000000049454e44ae426082', 'hex');
+    const item = await Item.findById(id);
+    const fileId = await saveUpload(png, { mime: 'image/png', originalName: 'thumbnail', userId: item.userId });
+    await Item.updateOne({ _id: id }, { $set: { 'content.thumbFile': fileId, 'content.thumbnailUrl': 'https://expired.example/x.jpg' } });
+
+    const got = await agent.get(`/api/v1/items/${id}`).expect(200);
+    expect(got.body.item.content.thumbnailUrl).toBe(`/api/v1/items/${id}/thumb`);
+    expect(got.body.item.content.thumbFile).toBeUndefined();
+
+    const img = await agent.get(`/api/v1/items/${id}/thumb`).expect(200);
+    expect(img.headers['content-type']).toContain('image/png');
+
+    const other = await newUser('thumb-other@example.com');
+    await other.get(`/api/v1/items/${id}/thumb`).expect(404);
+  });
+});

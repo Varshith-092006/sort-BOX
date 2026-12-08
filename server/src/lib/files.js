@@ -48,9 +48,16 @@ export async function sendUpload(item, res) {
     res.sendFile(file);
     return true;
   }
-  const id = toObjectId(item.input.fileName);
+  return sendStoredFile(item.input.fileName, res);
+}
+
+/** Sends a file stored in MongoDB by its id. Returns false if it does not exist. */
+export async function sendStoredFile(fileId, res) {
+  const id = toObjectId(fileId);
   const found = id && (await bucket().find({ _id: id }).limit(1).toArray())[0];
   if (!found) return false;
+  const type = found.contentType || found.metadata?.mime;
+  if (type) res.set('content-type', type);
   res.set('content-length', String(found.length));
   await new Promise((resolve, reject) => {
     bucket().openDownloadStream(id).on('error', reject).on('end', resolve).pipe(res);
@@ -58,18 +65,29 @@ export async function sendUpload(item, res) {
   return true;
 }
 
-/** Deletes the stored files of these items (ignores ones already gone). */
+/** Deletes a file stored in MongoDB (ignores one already gone). */
+export async function deleteStoredFile(fileId) {
+  const id = toObjectId(fileId);
+  if (!id) return;
+  try {
+    await bucket().delete(id);
+  } catch {
+    /* already gone */
+  }
+}
+
+/** Deletes the stored files of these items: uploads and saved thumbnails. */
 export async function deleteUploads(items) {
   await Promise.all(
-    items
-      .filter((i) => i.input?.fileName)
-      .map(async (i) => {
-        try {
-          if (onDisk(i)) await fs.promises.rm(path.join(uploadsDir(), path.basename(i.input.fileName)), { force: true });
-          else await bucket().delete(toObjectId(i.input.fileName));
-        } catch {
-          /* already gone */
-        }
-      }),
+    items.map(async (i) => {
+      if (i.content?.thumbFile) await deleteStoredFile(i.content.thumbFile);
+      if (!i.input?.fileName) return;
+      try {
+        if (onDisk(i)) await fs.promises.rm(path.join(uploadsDir(), path.basename(i.input.fileName)), { force: true });
+        else await deleteStoredFile(i.input.fileName);
+      } catch {
+        /* already gone */
+      }
+    }),
   );
 }

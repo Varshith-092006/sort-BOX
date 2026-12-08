@@ -26,7 +26,12 @@ export function serializeItem(item, category = null) {
       userNote: o.input?.userNote || '',
     },
     source: o.source,
-    content: o.content || {},
+    // Show our stored copy of the thumbnail when we have one (original links can expire).
+    content: {
+      ...(o.content || {}),
+      thumbFile: undefined,
+      thumbnailUrl: o.content?.thumbFile ? `/api/v1/items/${o._id}/thumb` : o.content?.thumbnailUrl || '',
+    },
     ai: {
       summary: o.ai?.summary || '',
       type: o.ai?.type || null,

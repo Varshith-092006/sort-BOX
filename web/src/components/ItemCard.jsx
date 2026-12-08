@@ -8,51 +8,61 @@ import { SourceIcon } from './SourceIcon.jsx';
 import { defaultImage } from '../lib/defaultImages.js';
 import { CategoryChip, DeadlineChip, EventChip } from './CategoryChip.jsx';
 
-// Free servers can be slow to wake up, so a failed image is retried a few times
-// (after 2, 4 and 6 seconds) before showing the icon instead.
+// Our own server (/api/...) can be slow to wake up, so those images are retried
+// a few times (after 2, 4 and 6 seconds). Links to other sites are tried once:
+// if they are dead (e.g. an expired Instagram link) retrying won't help.
 const IMAGE_RETRIES = 3;
 
 function Thumb({ item, eager }) {
   const base = itemImage(item);
+  const ownImage = base?.startsWith('/');
   const [attempt, setAttempt] = useState(0);
-  const [broken, setBroken] = useState(false);
+  const [state, setState] = useState('loading'); // loading | ok | broken
   const timer = useRef(null);
 
   // A different image (e.g. the item was just sorted) gets a fresh start.
   useEffect(() => {
     setAttempt(0);
-    setBroken(false);
+    setState('loading');
     return () => clearTimeout(timer.current);
   }, [base]);
 
   const onError = () => {
-    if (attempt >= IMAGE_RETRIES) return setBroken(true);
+    if (!ownImage || attempt >= IMAGE_RETRIES) return setState('broken');
     timer.current = setTimeout(() => setAttempt((a) => a + 1), 2000 * (attempt + 1));
   };
 
   const src = base && attempt ? `${base}${base.includes('?') ? '&' : '?'}retry=${attempt}` : base;
-  if (src && !broken) {
-    return (
-      <div className="thumb">
-        <img key={src} src={src} alt={item.content?.title || ''} loading={eager ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={onError} />
-      </div>
-    );
-  }
+  const showReal = src && state !== 'broken';
 
-  // No picture of its own: show the category's default photo (in grey, colour on hover),
-  // with a small badge for where it came from. While still sorting, just the icon.
+  // Underneath: the category's default photo (in grey, colour on hover) with a small
+  // badge for where it came from — or just the icon while still sorting. The real
+  // picture covers it only once it has actually loaded, so a dead link never shows.
   const fallback = defaultImage(item);
   return (
-    <div className={`thumb${fallback ? ' thumb-default' : ''}`}>
-      {fallback ? (
-        <>
-          <img src={fallback} alt="" loading={eager ? 'eager' : 'lazy'} aria-hidden="true" />
-          <span className="thumb-badge" aria-hidden="true">
-            <SourceIcon item={item} size={13} />
-          </span>
-        </>
-      ) : (
-        <SourceIcon item={item} size={22} />
+    <div className={`thumb${state === 'ok' ? '' : fallback ? ' thumb-default' : ''}`}>
+      {state !== 'ok' &&
+        (fallback ? (
+          <>
+            <img src={fallback} alt="" loading={eager ? 'eager' : 'lazy'} aria-hidden="true" />
+            <span className="thumb-badge" aria-hidden="true">
+              <SourceIcon item={item} size={13} />
+            </span>
+          </>
+        ) : (
+          <SourceIcon item={item} size={22} />
+        ))}
+      {showReal && (
+        <img
+          key={src}
+          src={src}
+          alt={item.content?.title || ''}
+          loading={eager ? 'eager' : 'lazy'}
+          referrerPolicy="no-referrer"
+          className={state === 'ok' ? '' : 'thumb-pending'}
+          onLoad={() => setState('ok')}
+          onError={onError}
+        />
       )}
     </div>
   );

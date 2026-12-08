@@ -12,6 +12,7 @@ import { resolveCategory } from '../ai/resolveCategory.js';
 import { cosine, embedOne } from '../ai/embed.js';
 import { trimForAi, nameKey } from '../lib/text.js';
 import { findDeadline } from '../lib/dates.js';
+import { storeThumbnail } from '../lib/thumbnails.js';
 import { createCategory, refreshCounts } from '../services/categories.js';
 import { notifyItem } from '../services/items.js';
 
@@ -85,12 +86,16 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
     return fail("Couldn't read this", err);
   }
 
+  const oldThumb = item.content?.thumbFile;
   item.content = {
     title: (content.title || item.content?.title || fallbackTitle(item)).slice(0, 300),
     author: content.author || '',
     thumbnailUrl: content.thumbnailUrl || '',
+    thumbFile: oldThumb,
     textPreview: (content.text || '').slice(0, 500),
   };
+  // Keep our own copy of the thumbnail: links from Instagram and others expire.
+  if (item.content.thumbnailUrl) await storeThumbnail(item, item.content.thumbnailUrl);
 
   // ---- Step 3: classify ----
   await setPipeline(item, 'classifying');

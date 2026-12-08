@@ -9,7 +9,7 @@ import { enqueueItem } from '../../lib/queue.js';
 import { publishItemEvent, subscribeUser } from '../../lib/events.js';
 import { ingest, serializeItem, loadItem, notifyItem, ownCategory, POPULATE } from '../../services/items.js';
 import { createCategory, refreshCounts } from '../../services/categories.js';
-import { deleteUploads, sendUpload } from '../../lib/files.js';
+import { deleteUploads, sendStoredFile, sendUpload } from '../../lib/files.js';
 import { upload, storeUpload } from '../upload.js';
 import { HttpError } from '../middleware/errors.js';
 
@@ -182,6 +182,15 @@ router.get('/:id/file', async (req, res) => {
   res.set('x-content-type-options', 'nosniff');
   res.set('cache-control', 'private, max-age=86400');
   if (!(await sendUpload(item, res))) throw new HttpError(404, 'This file is no longer available');
+});
+
+// The item's thumbnail, stored when it was sorted (original links like Instagram's expire).
+router.get('/:id/thumb', async (req, res) => {
+  const item = await loadItem(req.userId, req.params.id);
+  if (!item.content?.thumbFile) throw new HttpError(404, 'No thumbnail');
+  res.set('x-content-type-options', 'nosniff');
+  res.set('cache-control', 'private, max-age=604800');
+  if (!(await sendStoredFile(item.content.thumbFile, res))) throw new HttpError(404, 'Thumbnail not found');
 });
 
 // Moving an item writes a correction, so the AI learns from it (Section 3.8).

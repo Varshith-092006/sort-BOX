@@ -28,7 +28,8 @@ const itemSchema = new mongoose.Schema(
     content: {
       title: String,
       author: String,
-      thumbnailUrl: String,
+      thumbnailUrl: String, // the original picture link (may expire, e.g. Instagram)
+      thumbFile: String, // our stored copy in MongoDB (GridFS), shown instead of the link
       textPreview: String, // first 500 chars, for the detail view
     },
     ai: {

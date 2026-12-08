@@ -68,8 +68,11 @@ router.patch('/', async (req, res) => {
 
 // Delete account: removes all items, categories, corrections and uploaded files.
 router.delete('/', async (req, res) => {
-  const files = await Item.find({ userId: req.userId, 'input.fileName': { $exists: true, $ne: null } })
-    .select('input.fileName input.fileStorage')
+  const files = await Item.find({
+    userId: req.userId,
+    $or: [{ 'input.fileName': { $exists: true, $ne: null } }, { 'content.thumbFile': { $exists: true, $ne: null } }],
+  })
+    .select('input.fileName input.fileStorage content.thumbFile')
     .lean();
   await deleteUploads(files);
   await Promise.all([

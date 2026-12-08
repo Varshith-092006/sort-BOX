@@ -114,7 +114,12 @@ export function ItemDetail({ id }) {
           </a>
         ) : item.content.thumbnailUrl ? (
           <div className="thumb">
-            <img src={item.content.thumbnailUrl} alt={item.content.title || ''} referrerPolicy="no-referrer" />
+            <img
+              src={item.content.thumbnailUrl}
+              alt={item.content.title || ''}
+              referrerPolicy="no-referrer"
+              onError={(e) => (e.currentTarget.parentElement.style.display = 'none')}
+            />
           </div>
         ) : null}
 
