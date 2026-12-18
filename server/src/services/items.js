@@ -52,6 +52,7 @@ export function serializeItem(item, category = null) {
     pipeline: o.pipeline,
     pipelineError: o.pipelineError || null,
     pinned: !!o.pinned,
+    checkedAt: o.checkedAt || null,
     createdAt: o.createdAt,
     updatedAt: o.updatedAt,
   };

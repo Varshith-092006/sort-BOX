@@ -16,6 +16,8 @@ const categorySchema = new mongoose.Schema(
     createdBy: { type: String, enum: ['starter', 'ai', 'user'], default: 'user' },
     itemCount: { type: Number, default: 0 },
     order: { type: Number, default: 0 },
+    // Categories the user said are different ("Keep both"): never suggest merging them.
+    keepApart: [{ type: mongoose.Schema.Types.ObjectId }],
   },
   { timestamps: true },
 );

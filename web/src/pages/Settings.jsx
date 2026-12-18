@@ -4,10 +4,42 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Download, LogOut } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { BRANCHES } from '../lib/constants.js';
-import { useMe, useUpdateMe } from '../features/hooks.js';
+import { useMe, useSortingStats, useUpdateMe } from '../features/hooks.js';
 import { EmailSaving, useInstallPrompt } from './Onboarding.jsx';
 import { useToast } from '../components/Toasts.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
+
+// How often the AI got the category right, from your own answers:
+// "Right category? Yes" counts as right, moving an item out counts as wrong.
+function SortingAccuracy() {
+  const { data } = useSortingStats();
+  const s = data?.stats;
+  if (!s) return null;
+  return (
+    <section className="panel" style={{ display: 'grid', gap: 10 }}>
+      <b>How well Sortbox sorts for you</b>
+      {s.checked ? (
+        <>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+            <span style={{ fontSize: 28, fontWeight: 600 }}>{Math.round(s.accuracy * 100)}%</span>
+            <span className="muted" style={{ fontSize: 14 }}>
+              right · {s.right} of {s.checked} items you checked
+            </span>
+          </div>
+          <div className="meter" aria-hidden="true">
+            <span style={{ width: `${Math.round(s.accuracy * 100)}%` }} />
+          </div>
+        </>
+      ) : (
+        <p className="muted" style={{ fontSize: 14 }}>No checked items yet.</p>
+      )}
+      <p className="muted" style={{ fontSize: 13 }}>
+        Open an item and answer “Right category?” to check it ({s.unchecked} not checked yet). When you move an item, Sortbox learns
+        from it: new items like it are sorted the way you showed.
+      </p>
+    </section>
+  );
+}
 
 export function Settings() {
   const { data: user } = useMe();
@@ -72,6 +104,8 @@ export function Settings() {
           Add starter packs
         </button>
       </section>
+
+      <SortingAccuracy />
 
       <section className="panel" style={{ display: 'grid', gap: 12 }}>
         <b>Appearance</b>

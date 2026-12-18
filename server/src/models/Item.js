@@ -64,6 +64,9 @@ const itemSchema = new mongoose.Schema(
     pipelineError: String,
     embedding: { type: [Number], default: undefined, select: false },
     pinned: { type: Boolean, default: false },
+    // When the user said the category is right, or picked it themselves. Used for the
+    // live accuracy number and to trust this item more as an example for new ones.
+    checkedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

@@ -11,14 +11,17 @@
 //       where that is wrong (use "Area / Name" or just the category name).
 //       Delete a row to leave an item out.
 // 2. Run the test:
-//      npm run accuracy [-- --modes none,recent,similar]
+//      npm run accuracy [-- --modes none,recent,similar,items]
 //    -> prints the scores and writes server/eval/accuracy-report.md
 //
-// Each item is sorted three ways, to show what learning from corrections adds:
-//   none     no corrections in the prompt
-//   recent   the 8 newest corrections (how the app used to work)
-//   similar  the corrections most similar in meaning (how it works now)
-// An item's own correction is never used when re-sorting that same item.
+// Each item is sorted four ways, to show what each kind of learning adds:
+//   none     no corrections, no examples
+//   recent   the 8 newest corrections (how the app first worked)
+//   similar  the corrections most similar in meaning
+//   items    similar corrections + your similar sorted items as examples + the
+//            "do similar items agree?" check (how the app works now; only
+//            items you confirmed count, so with none it matches "similar")
+// An item's own correction, and the item itself, are never used when re-sorting it.
 //
 // Labels and the report contain your item titles, so server/eval/ is not committed.
 import fs from 'node:fs';
@@ -31,7 +34,7 @@ import { Category } from '../src/models/Category.js';
 import { extractContent } from '../src/extractors/index.js';
 import { classify } from '../src/ai/classify.js';
 import { trimForAi } from '../src/lib/text.js';
-import { correctionsForItem, decideCategory } from '../src/workers/processItem.js';
+import { decideCategory, sortingContext } from '../src/workers/processItem.js';
 import { findCategory, parseCsv, score, toCsv } from '../src/lib/evaluate.js';
 import { aiEnabled } from '../src/ai/openrouter.js';
 
@@ -95,10 +98,16 @@ async function exportLabels(user) {
 // ---------- 2. run ----------
 async function sortOnce(item, text, categories, mode) {
   const started = Date.now();
-  const corrections = await correctionsForItem(item, text, { mode, excludeItemId: item._id });
+  const useItems = mode === 'items';
+  const { corrections, neighbours, similar } = await sortingContext(item, text, categories, {
+    mode: useItems ? 'similar' : mode,
+    excludeItemId: item._id,
+    useItems,
+  });
   const result = await classify({
     categories,
     corrections,
+    similar,
     source: item.source,
     kind: item.input.kind,
     title: item.content.title,
@@ -106,8 +115,8 @@ async function sortOnce(item, text, categories, mode) {
     text,
   });
   if (!result) return { autoId: null, guessId: null, needsReview: true, ms: Date.now() - started, said: '(no valid answer)' };
-  const { confident, decision } = await decideCategory({ result, item, text, categories });
-  const existing = decision.action === 'create' ? null : decision.category;
+  const { confident, decision, disagreement } = await decideCategory({ result, item, text, categories, neighbours });
+  const existing = decision.action === 'create' ? disagreement : decision.category;
   return {
     autoId: confident && existing ? existing._id : null,
     guessId: existing?._id || null,
@@ -115,14 +124,14 @@ async function sortOnce(item, text, categories, mode) {
     needsReview: !confident,
     createsNew: confident && !existing,
     ms: Date.now() - started,
-    said: `${result.area} / ${result.category} (${Math.round(result.confidence * 100)}%)`,
+    said: `${result.area} / ${result.category} (${Math.round(result.confidence * 100)}%)${disagreement ? `; similar items: ${disagreement.name}` : ''}`,
   };
 }
 
 async function runTest(user) {
   if (!fs.existsSync(LABELS)) throw new Error(`No ${LABELS} yet. Run: npm run accuracy -- export`);
   if (!aiEnabled()) console.warn('No OPENROUTER_API_KEY: testing the offline keyword sorter instead of the AI.');
-  const modes = flag('modes', 'none,recent,similar').split(',').map((m) => m.trim());
+  const modes = flag('modes', 'none,recent,similar,items').split(',').map((m) => m.trim());
   const categories = await Category.find({ userId: user._id }).select('+embedding').lean();
   const labels = parseCsv(fs.readFileSync(LABELS, 'utf8'));
 

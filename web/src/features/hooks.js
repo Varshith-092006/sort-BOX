@@ -52,6 +52,16 @@ export function useStats() {
   return useQuery({ queryKey: ['stats'], queryFn: () => api.get('/stats') });
 }
 
+// Live accuracy from your answers to "Right category?" and your moves.
+export function useSortingStats() {
+  return useQuery({ queryKey: ['sorting-stats'], queryFn: () => api.get('/me/sorting-stats') });
+}
+
+// Pairs of categories that look like the same thing ("Jobs" + "Job Portals").
+export function useMergeSuggestions() {
+  return useQuery({ queryKey: ['merge-suggestions'], queryFn: () => api.get('/categories/merge-suggestions'), staleTime: 60_000 });
+}
+
 export function useUpcoming(days = 14) {
   return useQuery({ queryKey: ['upcoming', days], queryFn: () => api.get(`/upcoming?days=${days}`) });
 }
@@ -132,6 +142,7 @@ export function useUpdateItem() {
     },
     onSuccess: (data, body) => {
       applyItemUpdate(qc, data.item);
+      if (body.checked !== undefined || body.categoryId || body.newCategory) qc.invalidateQueries({ queryKey: ['sorting-stats'] });
       if (body.categoryId || body.newCategory || body.status) {
         refreshSidebar(qc);
         qc.invalidateQueries({ queryKey: ['items'] });
@@ -181,6 +192,7 @@ export function useCategoryMutations() {
     refreshSidebar(qc);
     qc.invalidateQueries({ queryKey: ['items'] });
     qc.invalidateQueries({ queryKey: ['review'] });
+    qc.invalidateQueries({ queryKey: ['merge-suggestions'] });
   };
   return {
     create: useMutation({ mutationFn: (body) => api.post('/categories', body), onSuccess: done }),

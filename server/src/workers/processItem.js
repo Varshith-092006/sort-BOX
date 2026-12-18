@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { Item, JOB_TYPES } from '../models/Item.js';
 import { Category } from '../models/Category.js';
 import { correctionsFor, itemQueryText } from '../ai/corrections.js';
+import { checkAgreement, similarItems } from '../ai/neighbours.js';
 import { extractContent } from '../extractors/index.js';
 import { classify } from '../ai/classify.js';
 import { resolveCategory } from '../ai/resolveCategory.js';
@@ -43,20 +44,39 @@ function fallbackTitle(item) {
   }
 }
 
-/** Past corrections most similar to this item, as examples for the AI. */
-export async function correctionsForItem(item, text, options = {}) {
+/**
+ * What the AI gets to learn from for this item: the user's past corrections and
+ * already-sorted items most similar to it (see ai/corrections.js, ai/neighbours.js).
+ * options: { mode: 'similar' | 'recent' | 'none', excludeItemId, useItems }
+ */
+export async function sortingContext(item, text, categories, options = {}) {
+  const { useItems = true, ...correctionOptions } = options;
   const query = await embedOne(itemQueryText({ title: item.content?.title, userNote: item.input?.userNote, text })).catch(() => null);
-  return correctionsFor(item.userId, query, options).catch((err) => {
-    console.warn('[worker] corrections:', err.message);
-    return [];
-  });
+  const [corrections, neighbours] = await Promise.all([
+    correctionsFor(item.userId, query, correctionOptions).catch((err) => {
+      console.warn('[worker] corrections:', err.message);
+      return [];
+    }),
+    useItems
+      ? similarItems(item.userId, query, { excludeItemId: options.excludeItemId || item._id }).catch((err) => {
+          console.warn('[worker] similar items:', err.message);
+          return [];
+        })
+      : [],
+  ]);
+  const byId = new Map(categories.map((c) => [String(c._id), c]));
+  const similar = neighbours
+    .map((n) => ({ ...n, category: byId.get(n.categoryId) }))
+    .filter((n) => n.category)
+    .map((n) => ({ summary: n.title.slice(0, 120), area: n.category.area, name: n.category.name, score: n.score }));
+  return { corrections, neighbours: neighbours.filter((n) => byId.has(n.categoryId)), similar };
 }
 
 /**
  * Steps 3b-4: is the AI sure enough, and which existing category does its answer match?
  * Shared with scripts/accuracy.js so the test measures exactly what the app does.
  */
-export async function decideCategory({ result, item, text, categories }) {
+export async function decideCategory({ result, item, text, categories, neighbours = [] }) {
   // Too little to understand (e.g. a reel with no caption and no note) -> ask the user.
   const knownText = `${item.content.title} ${item.input.userNote} ${text}`.trim();
   const tooThin = knownText.length < 25 || (!text && !item.input.userNote);
@@ -69,7 +89,12 @@ export async function decideCategory({ result, item, text, categories }) {
     same: config.sameThreshold,
     maybe: config.maybeThreshold,
   });
-  return { tooThin, confident, decision, suggestionVector };
+
+  // Second opinion: do the user's similar items clearly sit in another category?
+  const chosenId = decision.action === 'create' ? 'new' : decision.category?._id;
+  const agreement = checkAgreement(chosenId, neighbours);
+  const disagreement = agreement.agree ? null : categories.find((c) => String(c._id) === agreement.suggestedId) || null;
+  return { tooThin, confident: confident && !disagreement, disagreement, decision, suggestionVector };
 }
 
 /**
@@ -117,13 +142,14 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
   await setPipeline(item, 'classifying');
   const categories = await Category.find({ userId: item.userId }).select('+embedding').lean();
   const trimmed = trimForAi(content.text);
-  const corrections = await correctionsForItem(item, trimmed);
+  const { corrections, neighbours, similar } = await sortingContext(item, trimmed, categories);
 
   let result;
   try {
     result = await classify({
       categories,
       corrections,
+      similar,
       source: item.source,
       kind: item.input.kind,
       title: item.content.title,
@@ -156,7 +182,13 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
     return;
   }
 
-  const { tooThin, confident, decision, suggestionVector } = await decideCategory({ result, item, text: trimmed, categories });
+  const { tooThin, confident, disagreement, decision, suggestionVector } = await decideCategory({
+    result,
+    item,
+    text: trimmed,
+    categories,
+    neighbours,
+  });
   const description = result.newCategoryDescription || '';
 
   let categoryId = null;
@@ -181,6 +213,15 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
     }
   } else if (decision.category) {
     categoryHint = decision.category._id; // pre-select the best guess in Needs review
+  } else if (disagreement) {
+    categoryHint = disagreement._id;
+  }
+
+  // Both answers are offered in Needs review: the AI's pick first, then where similar items went.
+  let alternatives = topAlternatives(categories, suggestionVector, result.category);
+  if (disagreement) {
+    alternatives = [disagreement._id, ...alternatives.filter((id) => String(id) !== String(disagreement._id))].slice(0, 3);
+    if (decision.category) alternatives = [decision.category._id, ...alternatives.filter((id) => String(id) !== String(decision.category._id))].slice(0, 3);
   }
 
   item.ai = {
@@ -190,10 +231,12 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
     confidence: tooThin ? Math.min(result.confidence, 0.3) : result.confidence,
     suggestedCategory: result.category,
     suggestedArea: result.area,
-    reason: result.reason || null,
+    reason: disagreement
+      ? `Similar items you saved are in ${disagreement.name}`
+      : result.reason || null,
     model: result.model,
     tokens: result.tokens,
-    alternatives: topAlternatives(categories, suggestionVector, result.category),
+    alternatives,
   };
   item.categoryId = categoryId;
   item.categoryHint = categoryHint;

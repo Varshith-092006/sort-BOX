@@ -1,8 +1,10 @@
 // Manage categories: rename inline, change area, reorder, merge (drag one onto another),
 // delete. Categories the AI created ("New") are listed at the top.
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Check, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useCategories, useCategoryMutations } from '../features/hooks.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowDown, ArrowUp, Check, GitMerge, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCategories, useCategoryMutations, useMergeSuggestions } from '../features/hooks.js';
+import { api } from '../lib/api.js';
 import { AREAS } from '../lib/constants.js';
 import { useToast } from '../components/Toasts.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
@@ -140,6 +142,43 @@ function CategoryRow({ c, areaList, allCategories, onDropCategory, m, toast }) {
   );
 }
 
+// "Jobs and Job Portals look like the same thing. Merge?" Overlapping categories
+// confuse the AI as much as they confuse you.
+function MergeSuggestions({ onMerge, toast }) {
+  const { data } = useMergeSuggestions();
+  const qc = useQueryClient();
+  const list = data?.suggestions || [];
+  if (!list.length) return null;
+  const keepBoth = async (s) => {
+    await api.post(`/categories/${s.from.id}/keep-apart`, { otherId: s.into.id });
+    qc.invalidateQueries({ queryKey: ['merge-suggestions'] });
+    toast.show(`OK, keeping ${s.from.name} and ${s.into.name} apart.`);
+  };
+  return (
+    <section style={{ display: 'grid', gap: 6 }}>
+      <div className="section-label">These look like the same thing</div>
+      {list.map((s) => (
+        <div key={s.from.id + s.into.id} className="hint-box merge-suggestion">
+          <span>
+            <GitMerge size={14} aria-hidden="true" /> Merge <b>{s.from.name}</b> ({s.from.itemCount}) into <b>{s.into.name}</b> ({s.into.itemCount})?
+            <span className="muted" style={{ display: 'block', fontSize: 13 }}>
+              {s.reason}
+            </span>
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-sm" onClick={() => onMerge(s.from.id, s.into)}>
+              Merge
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => keepBoth(s)}>
+              Keep both
+            </button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function ManageCategories() {
   const { data } = useCategories();
   const m = useCategoryMutations();
@@ -185,6 +224,8 @@ export function ManageCategories() {
       <p className="muted" style={{ fontSize: 14 }}>
         Use “Merge into…” (or drag one category onto another) to merge them. Tap the pencil to rename.
       </p>
+
+      <MergeSuggestions onMerge={onDropCategory} toast={toast} />
 
       {fresh.length > 0 && (
         <section style={{ display: 'grid', gap: 6 }}>

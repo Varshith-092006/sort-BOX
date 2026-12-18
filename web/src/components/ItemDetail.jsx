@@ -1,6 +1,6 @@
 // Detail panel: slides in on desktop, full screen on mobile.
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ExternalLink, Pin, PinOff, RotateCw, Trash2, X } from 'lucide-react';
+import { Check, ChevronLeft, ExternalLink, Pin, PinOff, RotateCw, Trash2, X } from 'lucide-react';
 import { useItem, useUpdateItem } from '../features/hooks.js';
 import { SOURCES, STATUSES, TYPES, JOB_TYPES, areaShort } from '../lib/constants.js';
 import { isoDate, timeAgo } from '../lib/format.js';
@@ -158,6 +158,24 @@ export function ItemDetail({ id }) {
               </button>
               <button className="btn btn-sm btn-ghost" onClick={() => patch({ dismissHint: true })}>
                 Keep in {item.category.name}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {item.pipeline === 'ready' && item.category && item.ai.model && !item.checkedAt && !item.categoryHintName && (
+          // One tap tells Sortbox it got this right (or opens Move). Each answer is
+          // counted in the live accuracy (Settings) and makes this item a trusted example.
+          <div className="hint-box check-box">
+            <span>
+              Right category? Sortbox put this in <b>{item.category.name}</b>.
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-sm" onClick={() => patch({ checked: true }, 'Thanks! Sortbox will use this as an example.')}>
+                <Check size={13} /> Yes, it's right
+              </button>
+              <button className="btn btn-sm btn-ghost" onClick={() => ui.openMove([item])}>
+                No, move it
               </button>
             </div>
           </div>

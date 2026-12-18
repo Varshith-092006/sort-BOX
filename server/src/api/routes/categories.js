@@ -7,6 +7,7 @@ import { createCategory, refreshCounts, uniqueSlug, categoryEmbeddingText } from
 import { embedOne } from '../../ai/embed.js';
 import { nameKey } from '../../lib/text.js';
 import { HttpError } from '../middleware/errors.js';
+import { mergeSuggestions } from '../../services/mergeSuggestions.js';
 
 const router = Router();
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
@@ -42,6 +43,24 @@ router.get('/', async (req, res) => {
   const needsReview = await Item.countDocuments({ userId: req.userId, pipeline: { $in: ['needs_review', 'failed'] } });
   const areas = AREAS.map((area) => ({ area, categories: cats.filter((c) => c.area === area).map(publicCategory) }));
   res.json({ areas, categories: cats.map(publicCategory), needsReview });
+});
+
+// Pairs that look like the same thing ("Jobs" + "Job Portals"), with a merge suggestion.
+router.get('/merge-suggestions', async (req, res) => {
+  const pairs = await mergeSuggestions(req.userId);
+  res.json({
+    suggestions: pairs.map((p) => ({ from: publicCategory(p.from), into: publicCategory(p.into), reason: p.reason })),
+  });
+});
+
+// "Keep both": stop suggesting to merge these two.
+router.post('/:id/keep-apart', async (req, res) => {
+  const { otherId } = z.object({ otherId: objectId }).parse(req.body);
+  const a = await findOwn(req.userId, req.params.id);
+  const b = await findOwn(req.userId, otherId);
+  await Category.updateOne({ _id: a._id }, { $addToSet: { keepApart: b._id } });
+  await Category.updateOne({ _id: b._id }, { $addToSet: { keepApart: a._id } });
+  res.json({ ok: true });
 });
 
 const createSchema = z.object({

@@ -3,6 +3,18 @@
 // the classifier still gets the user's note. Empty items end up in Needs review.
 import { safeFetch } from '../lib/safeFetch.js';
 import { parseHtml } from './web.js';
+import { readTextOnImage } from './image.js';
+
+// Captions like "Comment LINK and I'll DM you" or "Follow for more" say nothing about
+// the topic. Then the words on the reel's cover usually do.
+export function captionIsThin(caption) {
+  const words = String(caption || '')
+    .replace(/#[\w]+|@[\w.]+|https?:\/\/\S+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => /[a-z]{2}/i.test(w));
+  const bait = /\b(comment|dm|link in (my )?bio|follow (me |us )?for|save (this|it)|share (this|it))\b/i.test(caption || '');
+  return words.length < 25 || (bait && words.length < 60);
+}
 
 export async function extractInstagram(url) {
   const out = { title: '', text: '', author: '', thumbnailUrl: '', publishedAt: null, extra: {} };
@@ -19,6 +31,13 @@ export async function extractInstagram(url) {
       out.text = caption;
       out.title = firstLine(caption) || page.title.replace(/ on Instagram.*$/i, '') || 'Instagram post';
       out.thumbnailUrl = page.thumbnailUrl;
+      if (out.thumbnailUrl && captionIsThin(caption)) {
+        const onCover = await readTextOnImage(out.thumbnailUrl);
+        if (onCover) {
+          out.text = [caption, `Text on the cover image: ${onCover}`].filter(Boolean).join('\n\n');
+          out.extra.coverText = true;
+        }
+      }
     }
   } catch (err) {
     out.extra.error = err.message;

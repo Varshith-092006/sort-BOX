@@ -1646,3 +1646,17 @@ input[type='checkbox'] {
   opacity: 0;
   pointer-events: none;
 }
+
+/* Sorting accuracy bar (Settings) */
+.meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--skeleton);
+  overflow: hidden;
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  border-radius: inherit;
+}

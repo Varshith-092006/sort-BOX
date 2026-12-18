@@ -202,6 +202,7 @@ async function moveItem(userId, item, category) {
     await recordCorrection({ userId, item, fromCategoryId: from, toCategoryId: category._id });
   }
   item.categoryId = category._id;
+  item.checkedAt = new Date(); // the user chose this category themselves
   item.categoryHint = null;
   item.categoryHintName = null;
   item.pipeline = 'ready';
@@ -221,6 +222,8 @@ const patchSchema = z.object({
   title: z.string().trim().min(1).max(300).optional(),
   deadline: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.null()]).optional(),
   dismissHint: z.boolean().optional(),
+  // "Right category? Yes" (true) - or undo it (false)
+  checked: z.boolean().optional(),
 });
 
 router.patch('/:id', async (req, res) => {
@@ -244,6 +247,10 @@ router.patch('/:id', async (req, res) => {
   if (body.pinned !== undefined) item.pinned = body.pinned;
   if (body.title) item.content.title = body.title;
   if (body.dismissHint) item.categoryHintName = null;
+  if (body.checked !== undefined && !body.categoryId && !body.newCategory) {
+    if (body.checked && !item.categoryId) throw new HttpError(400, 'This item has no category yet');
+    item.checkedAt = body.checked ? new Date() : null;
+  }
   if (body.deadline !== undefined) {
     item.set('job.deadline', body.deadline ? new Date(body.deadline + 'T00:00:00Z') : null);
   }

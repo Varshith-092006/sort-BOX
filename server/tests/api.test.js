@@ -5,6 +5,8 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../src/app.js';
 import { processItem } from '../src/workers/processItem.js';
+import { similarItems } from '../src/ai/neighbours.js';
+import { localEmbed } from '../src/ai/embed.js';
 
 let mongo;
 let app;
@@ -139,5 +141,73 @@ describe('stored thumbnails', () => {
 
     const other = await newUser('thumb-other@example.com');
     await other.get(`/api/v1/items/${id}/thumb`).expect(404);
+  });
+});
+
+describe('right category? and sorting stats', () => {
+  it('records a yes, counts moves as wrong, and reports accuracy', async () => {
+    const { Item } = await import('../src/models/Item.js');
+    const { Category } = await import('../src/models/Category.js');
+    const agent = await newUser('checks@example.com');
+    const cats = (await agent.get('/api/v1/categories').expect(200)).body.categories;
+    const [dsa, internships] = [cats.find((c) => c.name === 'DSA'), cats.find((c) => c.name === 'Internships')];
+
+    // Two items the AI filed in DSA.
+    const ids = [];
+    for (const text of ['binary search notes for arrays', 'graph traversal bfs dfs notes']) {
+      const { body } = await agent.post('/api/v1/items').send({ text }).expect(201);
+      ids.push(body.item.id);
+      await Item.updateOne(
+        { _id: body.item.id },
+        { $set: { categoryId: dsa.id, pipeline: 'ready', 'ai.summary': text, 'ai.model': 'test' } },
+      );
+    }
+    const yes = await agent.patch(`/api/v1/items/${ids[0]}`).send({ checked: true }).expect(200);
+    expect(yes.body.item.checkedAt).toBeTruthy();
+    await agent.patch(`/api/v1/items/${ids[1]}`).send({ categoryId: internships.id }).expect(200);
+
+    const { body } = await agent.get('/api/v1/me/sorting-stats').expect(200);
+    expect(body.stats).toMatchObject({ right: 1, moved: 1, checked: 2, accuracy: 0.5 });
+
+    // Undo the yes
+    const undo = await agent.patch(`/api/v1/items/${ids[0]}`).send({ checked: false }).expect(200);
+    expect(undo.body.item.checkedAt).toBeNull();
+
+    // Only items the user confirmed are used as examples: unchecked ones sit where
+    // the AI put them, and copying them would repeat its mistakes.
+    for (const [i, text] of ['binary search notes for arrays', 'graph traversal bfs dfs notes'].entries()) {
+      await Item.updateOne({ _id: ids[i] }, { $set: { embedding: localEmbed(text) } });
+    }
+    const userId = (await Item.findById(ids[0]).lean()).userId;
+    const query = localEmbed('graph traversal bfs dfs binary search notes');
+    let similar = await similarItems(userId, query, { min: 0 });
+    expect(similar.map((s) => s.id)).toEqual([ids[1]]); // moved = confirmed; ids[0] is unchecked again
+    await agent.patch(`/api/v1/items/${ids[0]}`).send({ checked: true }).expect(200);
+    similar = await similarItems(userId, query, { min: 0 });
+    expect(similar.map((s) => s.id).sort()).toEqual([...ids].sort());
+    expect(await Category.countDocuments()).toBeGreaterThan(0);
+  });
+
+  it('suggests merges and remembers "keep both"', async () => {
+    const agent = await newUser('merges@example.com');
+    const a = (await agent.post('/api/v1/categories').send({ name: 'Sys Design', area: 'learning' }).expect(201)).body.category;
+    const cats = (await agent.get('/api/v1/categories').expect(200)).body.categories;
+    const sd = cats.find((c) => c.name === 'System Design');
+    expect(sd).toBeTruthy();
+
+    // Moving items between them twice is strong evidence.
+    for (const text of ['load balancer notes', 'caching layer notes']) {
+      const { body } = await agent.post('/api/v1/items').send({ text }).expect(201);
+      const { Item } = await import('../src/models/Item.js');
+      await Item.updateOne({ _id: body.item.id }, { $set: { categoryId: a.id, pipeline: 'ready', 'ai.summary': text } });
+      await agent.patch(`/api/v1/items/${body.item.id}`).send({ categoryId: sd.id }).expect(200);
+    }
+    let { body } = await agent.get('/api/v1/categories/merge-suggestions').expect(200);
+    const pair = body.suggestions.find((s) => [s.from.name, s.into.name].sort().join() === 'Sys Design,System Design');
+    expect(pair).toBeTruthy();
+
+    await agent.post(`/api/v1/categories/${pair.from.id}/keep-apart`).send({ otherId: pair.into.id }).expect(200);
+    ({ body } = await agent.get('/api/v1/categories/merge-suggestions').expect(200));
+    expect(body.suggestions.some((s) => [s.from.name, s.into.name].sort().join() === 'Sys Design,System Design')).toBe(false);
   });
 });

@@ -27,7 +27,11 @@ Rules:
   are listed, use the next upcoming one. Otherwise event is null.
 - Dates: use only dates written in the content, never guess. If a date has no
   year ("3rd Dec"), use the next such date on or after today's date (given below).
-- confidence: 0 to 1, how sure you are about the category.
+- The user's past corrections and similar items they already sorted show how
+  THIS user sorts. Follow those patterns when the new item is about the same thing.
+- confidence: 0 to 1, how sure you are about the category. If the content is
+  vague (e.g. a caption like "Comment LINK and I'll DM you"), say so with a low
+  confidence (below 0.5) instead of guessing.
 - reason: a short phrase saying why this category fits (max 12 words).
 - title: a short, clear title for the item (max 10 words), e.g.
   "Acme internship application shortlisted". For screenshots, ignore browser
@@ -44,12 +48,15 @@ Reply with exactly these keys:
  "type": "...", "summary": "...", "tags": ["..."], "job": null, "confidence": 0.0, "reason": "...",
  "title": "...", "cameFrom": null, "event": null}`;
 
-export function buildUserPrompt({ categories, corrections, source, kind, title, userNote, text }) {
+export function buildUserPrompt({ categories, corrections, similar = [], source, kind, title, userNote, text }) {
   const categoryLines = categories.length
     ? categories.map((c) => `${c.area} / ${c.name}${c.description ? ` - ${c.description}` : ''}`).join('\n')
     : '(none yet)';
   const correctionLines = corrections.length
     ? corrections.map((c) => `'${c.summary}' -> ${c.area} / ${c.name}`).join('\n')
+    : '(none)';
+  const similarLines = similar.length
+    ? similar.map((c) => `'${c.summary}' -> ${c.area} / ${c.name}`).join('\n')
     : '(none)';
 
   return `Existing categories:
@@ -57,6 +64,9 @@ ${categoryLines}
 
 Past corrections by this user (the most similar items first; follow these patterns):
 ${correctionLines}
+
+Similar items this user already sorted (most similar first):
+${similarLines}
 
 Today's date: ${new Date().toISOString().slice(0, 10)}
 

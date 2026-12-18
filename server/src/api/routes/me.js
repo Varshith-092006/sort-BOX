@@ -22,6 +22,25 @@ router.get('/', async (req, res) => {
   res.json({ user: (await currentUser(req)).toPublic() });
 });
 
+// Live sorting accuracy, from what the user actually did with the AI's choices:
+// "Right category? Yes" = right; moved out of the category the AI filed it in = wrong.
+router.get('/sorting-stats', async (req, res) => {
+  const userId = req.userId;
+  const movedIds = (await Correction.distinct('itemId', { userId, fromCategoryId: { $ne: null } })).map(String);
+  // Picked by the user in Needs review: the AI asked, so it is neither right nor wrong.
+  const pickedIds = (await Correction.distinct('itemId', { userId })).map(String);
+  const existingMoved = await Item.countDocuments({ userId, _id: { $in: movedIds } });
+  const [right, unchecked, needsReview] = await Promise.all([
+    Item.countDocuments({ userId, checkedAt: { $ne: null }, categoryId: { $ne: null }, _id: { $nin: pickedIds } }),
+    Item.countDocuments({ userId, checkedAt: null, categoryId: { $ne: null }, pipeline: 'ready' }),
+    Item.countDocuments({ userId, pipeline: 'needs_review' }),
+  ]);
+  const checked = right + existingMoved;
+  res.json({
+    stats: { right, moved: existingMoved, checked, unchecked, needsReview, accuracy: checked ? right / checked : null },
+  });
+});
+
 // The pack list for onboarding (with a live preview of the categories).
 router.get('/packs', (_req, res) => {
   res.json({
