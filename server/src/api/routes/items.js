@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Item, STATUSES, TYPES, PIPELINE } from '../../models/Item.js';
 import { Category, AREAS } from '../../models/Category.js';
-import { Correction } from '../../models/misc.js';
+import { recordCorrection } from '../../ai/corrections.js';
 import { SOURCES } from '../../lib/detectSource.js';
 import { enqueueItem } from '../../lib/queue.js';
 import { publishItemEvent, subscribeUser } from '../../lib/events.js';
@@ -199,13 +199,7 @@ async function moveItem(userId, item, category) {
   if (from && String(from) === String(category._id) && item.pipeline === 'ready') return;
   const wasAiChoice = item.ai?.summary && item.pipeline !== 'failed';
   if (wasAiChoice) {
-    await Correction.create({
-      userId,
-      itemId: item._id,
-      fromCategoryId: from,
-      toCategoryId: category._id,
-      itemSummary: item.content?.title || item.ai.summary,
-    });
+    await recordCorrection({ userId, item, fromCategoryId: from, toCategoryId: category._id });
   }
   item.categoryId = category._id;
   item.categoryHint = null;

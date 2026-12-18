@@ -5,7 +5,7 @@
 import { config } from '../config.js';
 import { Item, JOB_TYPES } from '../models/Item.js';
 import { Category } from '../models/Category.js';
-import { Correction } from '../models/misc.js';
+import { correctionsFor, itemQueryText } from '../ai/corrections.js';
 import { extractContent } from '../extractors/index.js';
 import { classify } from '../ai/classify.js';
 import { resolveCategory } from '../ai/resolveCategory.js';
@@ -20,19 +20,6 @@ async function setPipeline(item, pipeline, extra = {}) {
   Object.assign(item, { pipeline, ...extra });
   await item.save();
   await notifyItem(item);
-}
-
-async function recentCorrections(userId) {
-  const rows = await Correction.find({ userId }).sort({ createdAt: -1 }).limit(10).lean();
-  if (!rows.length) return [];
-  const cats = await Category.find({ _id: { $in: rows.map((r) => r.toCategoryId) } }).lean();
-  const byId = new Map(cats.map((c) => [String(c._id), c]));
-  return rows
-    .map((r) => {
-      const c = byId.get(String(r.toCategoryId));
-      return c && r.itemSummary ? { summary: r.itemSummary, area: c.area, name: c.name } : null;
-    })
-    .filter(Boolean);
 }
 
 function topAlternatives(categories, vector, suggestedName, n = 3) {
@@ -54,6 +41,35 @@ function fallbackTitle(item) {
   } catch {
     return 'Saved item';
   }
+}
+
+/** Past corrections most similar to this item, as examples for the AI. */
+export async function correctionsForItem(item, text, options = {}) {
+  const query = await embedOne(itemQueryText({ title: item.content?.title, userNote: item.input?.userNote, text })).catch(() => null);
+  return correctionsFor(item.userId, query, options).catch((err) => {
+    console.warn('[worker] corrections:', err.message);
+    return [];
+  });
+}
+
+/**
+ * Steps 3b-4: is the AI sure enough, and which existing category does its answer match?
+ * Shared with scripts/accuracy.js so the test measures exactly what the app does.
+ */
+export async function decideCategory({ result, item, text, categories }) {
+  // Too little to understand (e.g. a reel with no caption and no note) -> ask the user.
+  const knownText = `${item.content.title} ${item.input.userNote} ${text}`.trim();
+  const tooThin = knownText.length < 25 || (!text && !item.input.userNote);
+  const confident = result.confidence >= config.reviewConfidence && !tooThin;
+
+  // Resolve the category (plain code, Section 3.6)
+  const description = result.newCategoryDescription || '';
+  const suggestionVector = await embedOne(`${result.category} - ${description || result.summary}`).catch(() => null);
+  const decision = resolveCategory({ name: result.category, area: result.area }, suggestionVector, categories, {
+    same: config.sameThreshold,
+    maybe: config.maybeThreshold,
+  });
+  return { tooThin, confident, decision, suggestionVector };
 }
 
 /**
@@ -100,8 +116,8 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
   // ---- Step 3: classify ----
   await setPipeline(item, 'classifying');
   const categories = await Category.find({ userId: item.userId }).select('+embedding').lean();
-  const corrections = await recentCorrections(item.userId);
   const trimmed = trimForAi(content.text);
+  const corrections = await correctionsForItem(item, trimmed);
 
   let result;
   try {
@@ -140,18 +156,8 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
     return;
   }
 
-  // Too little to understand (e.g. a reel with no caption and no note) -> ask the user.
-  const knownText = `${item.content.title} ${item.input.userNote} ${trimmed}`.trim();
-  const tooThin = knownText.length < 25 || (!trimmed && !item.input.userNote);
-  const confident = result.confidence >= config.reviewConfidence && !tooThin;
-
-  // ---- Step 4: resolve the category (plain code, Section 3.6) ----
+  const { tooThin, confident, decision, suggestionVector } = await decideCategory({ result, item, text: trimmed, categories });
   const description = result.newCategoryDescription || '';
-  const suggestionVector = await embedOne(`${result.category} - ${description || result.summary}`).catch(() => null);
-  const decision = resolveCategory({ name: result.category, area: result.area }, suggestionVector, categories, {
-    same: config.sameThreshold,
-    maybe: config.maybeThreshold,
-  });
 
   let categoryId = null;
   let categoryHint = null;

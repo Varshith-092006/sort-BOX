@@ -8,7 +8,10 @@ const correctionSchema = new mongoose.Schema({
   itemId: { type: ObjectId, required: true },
   fromCategoryId: { type: ObjectId, default: null },
   toCategoryId: { type: ObjectId, required: true },
-  itemSummary: String,
+  itemSummary: String, // the item's title
+  itemAbout: String, // the AI's one-line summary, if different
+  // For finding the corrections most similar to a new item (src/ai/corrections.js)
+  embedding: { type: [Number], default: undefined, select: false },
   createdAt: { type: Date, default: Date.now },
 });
 export const Correction = mongoose.model('Correction', correctionSchema);

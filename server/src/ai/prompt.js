@@ -55,7 +55,7 @@ export function buildUserPrompt({ categories, corrections, source, kind, title, 
   return `Existing categories:
 ${categoryLines}
 
-Recent corrections by this user:
+Past corrections by this user (the most similar items first; follow these patterns):
 ${correctionLines}
 
 Today's date: ${new Date().toISOString().slice(0, 10)}

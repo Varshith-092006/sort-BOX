@@ -34,6 +34,26 @@ To use the real AI, copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`
 | `npm run build` | Build the React app into `web/dist` |
 | `npm run dev:redis` | API + separate BullMQ worker + web (needs `REDIS_URL` and `MONGO_URI`) |
 
+## How it learns from you (no training)
+
+Sortbox uses a ready-made language model, so nothing is trained. When you move an item to
+another category, that move is saved as a *correction*. When a new item is sorted, the
+corrections **most similar in meaning** to it (compared by embeddings), plus the two newest,
+are put into the AI's prompt as examples, and the model follows them. See `server/src/ai/corrections.js`.
+
+## Measuring accuracy
+
+```
+cd server
+npm run accuracy -- export --email you@example.com   # writes eval/labels.csv
+# open eval/labels.csv and fix the "correct" column for every row
+npm run accuracy -- --email you@example.com          # writes eval/accuracy-report.md
+```
+
+Each labelled item is sorted again (nothing is saved) three ways: with no corrections, with the
+newest corrections, and with the most similar ones. An item's own correction is never used for
+itself. `server/eval/` holds your item titles, so it is not committed.
+
 ## Project layout
 
 ```
