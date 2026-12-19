@@ -54,6 +54,8 @@ export const classificationSchema = z.object({
     .optional(),
   confidence: z.number().min(0).max(1),
   reason: z.string().max(200).nullable().optional(),
+  // What the item is about (asked first so the category follows the topic, not the format).
+  topic: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : null), z.string().nullable()).optional(),
   // Something the user attends at a set date (interview, session, test, webinar). Never makes the reply invalid.
   event: z
     .preprocess((v) => {

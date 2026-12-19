@@ -220,8 +220,8 @@ export const PACKS = {
     label: 'Movies & shows',
     interest: true,
     categories: [
-      ['fun', 'Movies', 'films to watch, trailers and reviews'],
-      ['fun', 'Web Series', 'web series and TV shows to watch'],
+      ['fun', 'Movies', 'films and movie trailers, scenes and reviews (not other videos)'],
+      ['fun', 'Web Series', 'web series and TV shows, episodes and reviews (not other videos)'],
     ],
   },
   cooking: {

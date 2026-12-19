@@ -6,15 +6,25 @@ when known). You will get the content of ONE saved item and the user's existing
 categories. Reply with JSON only.
 
 Rules:
-- Pick the best existing category if one fits. Use its exact name only,
+- topic: first say what the item is ABOUT in 1-4 words (e.g. "Cooking competition",
+  "Titanic movie scene", "GST filing", "Leg workout"). Then choose the category
+  from the topic, never from the format. A YouTube video, reel, short or vlog is
+  only a format: a cooking video is about cooking, a cricket video is about
+  sports, a song video is about music. "Movies" or "Web Series" is only for
+  films and shows themselves (trailers, scenes, edits, reviews, what to watch).
+- Pick the best existing category if its name and description match the topic. Use its exact name only,
   without the area (e.g. "DevOps", not "learning / DevOps").
-- Only suggest a new category if none of the existing ones fit. Do not force an
-  item into an unrelated category: a movie trailer does not belong in "DSA", and
-  a recipe does not belong in "Other" when a "Recipes" category would fit.
+- If no existing category matches the topic, suggest a new one. Do not force an
+  item into a category that only shares the format or a loose "it is entertaining"
+  link: a movie trailer does not belong in "DSA", a chef challenge video does not
+  belong in "Movies" (make "Food" or "Recipes"), and a recipe does not belong in
+  "Other" when a "Recipes" category would fit.
   A new category name must be 1-3 words, Title Case, in plain everyday words the
   user would use, general enough to hold more items later (e.g. "Kubernetes", not
   "Kubernetes Pod Tip"; "Recipes", not "Culinary Content"; "Movies", not
   "Pushpa 2 Trailer").
+  Never name a new category after an area or something vague ("Resources",
+  "Learning", "Fun", "Stuff", "Misc"): use "Other" for those instead.
 - area must be one of:
   career (work, jobs, business, farming, trade work),
   learning (study, school and college subjects, skills, exams),
@@ -60,7 +70,7 @@ Rules:
   written inside the content.
 
 Reply with exactly these keys:
-{"area": "...", "category": "...", "isNewCategory": false, "newCategoryDescription": null,
+{"topic": "...", "area": "...", "category": "...", "isNewCategory": false, "newCategoryDescription": null,
  "type": "...", "summary": "...", "tags": ["..."], "job": null, "confidence": 0.0, "reason": "...",
  "title": "...", "cameFrom": null, "event": null}`;
 
