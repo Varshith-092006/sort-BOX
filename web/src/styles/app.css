@@ -229,6 +229,10 @@ kbd {
 .chip[data-area='learning'] { color: var(--learning); background: var(--learning-bg); }
 .chip[data-area='resources'] { color: var(--resources); background: var(--resources-bg); }
 .chip[data-area='research'] { color: var(--research); background: var(--research-bg); }
+.chip[data-area='home'] { color: var(--home); background: var(--home-bg); }
+.chip[data-area='health'] { color: var(--health); background: var(--health-bg); }
+.chip[data-area='money'] { color: var(--money); background: var(--money-bg); }
+.chip[data-area='fun'] { color: var(--fun); background: var(--fun-bg); }
 .chip[data-area='other'] { color: var(--other); background: var(--other-bg); }
 .chip[data-area] { box-shadow: inset 0 0 0 1px var(--border); }
 /* Deadlines: grey when close, solid black/white when very close. The text always says it too. */

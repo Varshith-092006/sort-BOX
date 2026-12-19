@@ -1,12 +1,17 @@
 export const AREAS = [
-  { id: 'career', label: 'Career' },
+  { id: 'career', label: 'Work & Career' },
   { id: 'learning', label: 'Learning' },
+  { id: 'home', label: 'Home & Family' },
+  { id: 'health', label: 'Health & Fitness' },
+  { id: 'money', label: 'Money' },
+  { id: 'fun', label: 'Fun & Entertainment' },
   { id: 'resources', label: 'Resources' },
   { id: 'research', label: 'Research & Projects' },
   { id: 'other', label: 'Other' },
 ];
 export const AREA_LABEL = Object.fromEntries(AREAS.map((a) => [a.id, a.label]));
-export const areaShort = (id) => (id === 'research' ? 'Research' : AREA_LABEL[id] || id);
+const SHORT = { career: 'Work', research: 'Research', home: 'Home', health: 'Health', fun: 'Fun' };
+export const areaShort = (id) => SHORT[id] || AREA_LABEL[id] || id;
 
 export const SOURCES = {
   instagram: 'Instagram',
@@ -39,6 +44,10 @@ export const TYPES = {
   news: 'News',
   idea: 'Idea',
   paper: 'Paper',
+  recipe: 'Recipe',
+  entertainment: 'Movie / show',
+  product: 'Product',
+  tip: 'Tip',
   other: 'Other',
 };
 export const JOB_TYPES = ['job_opening', 'internship', 'hackathon'];
@@ -50,19 +59,3 @@ export const STATUSES = {
   archived: 'Archived',
 };
 
-export const BRANCHES = [
-  { id: 'CSE', label: 'CSE / IT' },
-  { id: 'ECE', label: 'ECE' },
-  { id: 'EEE', label: 'EEE' },
-  { id: 'MECH', label: 'Mechanical' },
-  { id: 'CIVIL', label: 'Civil' },
-  { id: 'OTHER', label: 'Other' },
-];
-export const BRANCH_PACKS = {
-  CSE: ['common', 'cse'],
-  ECE: ['common', 'ece'],
-  EEE: ['common', 'ece'],
-  MECH: ['common', 'mech'],
-  CIVIL: ['common', 'civil'],
-  OTHER: ['common'],
-};

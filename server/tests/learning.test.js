@@ -88,3 +88,30 @@ describe('merge suggestions', () => {
     expect(pairs).toEqual([]);
   });
 });
+
+describe('Sortbox for everyone', async () => {
+  const { PACKS, PROFILES, describeUser, expandPacks, profilePacks } = await import('../src/starterPacks.js');
+  const { AREAS } = await import('../src/models/Category.js');
+
+  it('every starter category uses a real area', () => {
+    for (const pack of Object.values(PACKS)) for (const [area] of pack.categories) expect(AREAS).toContain(area);
+    for (const p of Object.values(PROFILES)) for (const id of [...p.packs, ...Object.values(p.tracks || {}).flat()]) expect(PACKS[id]).toBeTruthy();
+  });
+
+  it('gives each profile its own starter packs', () => {
+    expect(expandPacks(profilePacks('homemaker'))).toEqual(['common', 'homemaker']);
+    expect(expandPacks(profilePacks('inter', 'BiPC'))).toEqual(['common', 'inter_bipc']);
+    expect(expandPacks(profilePacks('engineering', 'CSE'))).toEqual(['common', 'student', 'exams', 'cse']);
+    expect(expandPacks(['cse'])).toEqual(['common', 'student', 'cse']); // old accounts
+    expect(expandPacks(['nope'])).toEqual(['common']);
+  });
+
+  it('tells the AI who the user is', () => {
+    expect(describeUser({ profile: 'homemaker', packs: ['homemaker', 'movies', 'cooking'] })).toBe(
+      'Homemaker. Interests: Movies & shows, Cooking',
+    );
+    expect(describeUser({ profile: 'inter', track: 'MPC', packs: [] })).toBe('Inter / +2 student (MPC)');
+    expect(describeUser({ branch: 'CSE', packs: ['cse'] })).toBe('Engineering student (CSE)');
+    expect(describeUser(null)).toBe('');
+  });
+});

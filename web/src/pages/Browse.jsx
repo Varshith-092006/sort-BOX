@@ -7,10 +7,14 @@ import { AREAS } from '../lib/constants.js';
 
 export function Browse() {
   const { data } = useCategories();
-  const [open, setOpen] = useState(() => new Set(['learning', 'career']));
+  // Until the user opens or closes one, the first two areas they use are open
+  // (Learning and Work for a student, Home and Health for a homemaker...).
+  const [picked, setOpen] = useState(null);
+  const firstAreas = (data?.areas || []).filter((a) => a.categories.length).slice(0, 2).map((a) => a.area);
+  const open = picked || new Set(firstAreas);
   const toggle = (a) =>
-    setOpen((s) => {
-      const n = new Set(s);
+    setOpen(() => {
+      const n = new Set(open);
       n.has(a) ? n.delete(a) : n.add(a);
       return n;
     });

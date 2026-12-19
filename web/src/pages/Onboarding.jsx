@@ -1,10 +1,10 @@
-// Onboarding: (1) branch, (2) starter packs with a live preview, (3) how to save. Skippable.
+// Onboarding: (1) who are you, (2) interests with a live preview, (3) how to save. Skippable.
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Copy } from 'lucide-react';
 import { api } from '../lib/api.js';
-import { BRANCHES, BRANCH_PACKS, areaShort } from '../lib/constants.js';
+import { areaShort } from '../lib/constants.js';
 import { useAuthConfig, useMe, useUpdateMe } from '../features/hooks.js';
 
 export function useInstallPrompt() {
@@ -89,36 +89,63 @@ export function EmailSaving({ user }) {
   );
 }
 
+// The categories a choice would add, for the live preview (no duplicates).
+function previewCategories(packIds, packById) {
+  const seen = new Map();
+  for (const id of packIds) {
+    for (const c of packById.get(id)?.categories || []) if (!seen.has(c.name)) seen.set(c.name, c);
+  }
+  return [...seen.values()];
+}
+
 export function Onboarding() {
   const navigate = useNavigate();
   const { data: user } = useMe();
   const update = useUpdateMe();
   const { data: packData } = useQuery({ queryKey: ['packs'], queryFn: () => api.get('/me/packs') });
+  const profiles = packData?.profiles || [];
+  const allPacks = packData?.packs || [];
+  const packById = new Map(allPacks.map((p) => [p.id, p]));
+
   const [step, setStep] = useState(1);
-  const [branch, setBranch] = useState(user?.branch || null);
-  const [packs, setPacks] = useState(new Set(user?.packs?.length ? user.packs : ['common']));
+  const [profile, setProfile] = useState(user?.profile || (user?.branch ? 'engineering' : null));
+  const [track, setTrack] = useState(user?.track || user?.branch || null);
+  // Interests and any extra packs the user ticks (the profile's own packs are added by the server).
+  const [extras, setExtras] = useState(() => new Set(user?.packs || []));
+  const [showMore, setShowMore] = useState(false);
   const install = useInstallPrompt();
 
-  const pickBranch = (id) => {
-    setBranch(id);
-    setPacks(new Set(BRANCH_PACKS[id]));
+  const current = profiles.find((p) => p.id === profile);
+  const needsTrack = current?.tracks?.length > 0;
+  const profilePackIds = current ? [...current.packs, ...(current.trackPacks?.[track] || [])] : [];
+
+  const pickProfile = (id) => {
+    setProfile(id);
+    setTrack(null);
+    const p = profiles.find((x) => x.id === id);
+    if (!p?.tracks?.length) setStep(2);
+  };
+  const pickTrack = (t) => {
+    setTrack(t);
     setStep(2);
   };
-
-  const togglePack = (id) => {
-    if (id === 'common') return;
-    setPacks((s) => {
+  const toggle = (id) =>
+    setExtras((s) => {
       const n = new Set(s);
       n.has(id) ? n.delete(id) : n.add(id);
       return n;
     });
-  };
 
   const [error, setError] = useState('');
   const finish = async (skip = false) => {
     const body = { onboarded: true };
-    if (!skip || !user?.packs?.length) body.packs = [...packs];
-    if (branch) body.branch = branch;
+    if (!skip) {
+      body.packs = [...extras].filter((id) => packById.has(id));
+      if (profile) {
+        body.profile = profile;
+        body.track = track;
+      }
+    } else if (!user?.packs?.length) body.packs = [];
     setError('');
     try {
       await update.mutateAsync(body);
@@ -129,6 +156,11 @@ export function Onboarding() {
   };
 
   if (!user) return null;
+
+  const interests = allPacks.filter((p) => p.interest);
+  const inProfile = new Set(['common', ...profilePackIds]);
+  const morePacks = allPacks.filter((p) => !p.interest && !inProfile.has(p.id));
+  const preview = previewCategories(['common', ...profilePackIds, ...[...extras].filter((id) => !inProfile.has(id))], packById);
 
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 16px', display: 'grid', gap: 20 }}>
@@ -145,39 +177,83 @@ export function Onboarding() {
 
       {step === 1 && (
         <section style={{ display: 'grid', gap: 16 }}>
-          <h1 className="page-title">Hi {user.name || 'there'}, what's your branch?</h1>
-          <p className="muted">We'll set up categories that fit what you save. You can change them any time.</p>
-          <div className="pack-grid">
-            {BRANCHES.map((b) => (
-              <button key={b.id} className="pack" aria-pressed={branch === b.id} onClick={() => pickBranch(b.id)}>
-                <b>{b.label}</b>
+          <h1 className="page-title">Hi {user.name || 'there'}, who are you?</h1>
+          <p className="muted">
+            Sortbox is for everyone. We'll start you with categories that fit your life, and new ones are made
+            automatically for anything else you save.
+          </p>
+          <div className="pack-grid profile-grid">
+            {profiles.map((p) => (
+              <button key={p.id} className="pack" aria-pressed={profile === p.id} onClick={() => pickProfile(p.id)}>
+                <b>{p.label}</b>
+                <span className="meta">{p.hint}</span>
               </button>
             ))}
           </div>
+          {needsTrack && (
+            <div className="panel" style={{ display: 'grid', gap: 10 }}>
+              <b>{current.trackLabel}</b>
+              <div className="card-row">
+                {current.tracks.map((t) => (
+                  <button key={t} className="filter-chip" aria-pressed={track === t} onClick={() => pickTrack(t)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
       {step === 2 && (
         <section style={{ display: 'grid', gap: 16 }}>
-          <h1 className="page-title">Pick your starter packs</h1>
-          <p className="muted">Tick as many as you like. New categories are also created automatically when needed.</p>
-          <div className="pack-grid">
-            {(packData?.packs || []).map((p) => (
-              <button key={p.id} className="pack" aria-pressed={packs.has(p.id)} onClick={() => togglePack(p.id)} disabled={p.id === 'common'}>
-                <b>
-                  {p.label} {p.id === 'common' && <span className="meta">(always on)</span>}
-                </b>
-                <div className="card-row">
-                  {p.categories.slice(0, 8).map((c) => (
-                    <span key={c.name} className="chip" data-area={c.area} title={areaShort(c.area)}>
-                      {c.name}
-                    </span>
-                  ))}
-                  {p.categories.length > 8 && <span className="meta">+{p.categories.length - 8} more</span>}
-                </div>
+          <h1 className="page-title">What else do you like?</h1>
+          <p className="muted">Tick anything you save about. You can skip this.</p>
+          <div className="card-row">
+            {interests.map((p) => (
+              <button key={p.id} className="filter-chip" aria-pressed={extras.has(p.id)} onClick={() => toggle(p.id)}>
+                {p.label}
               </button>
             ))}
           </div>
+
+          <div className="panel" style={{ display: 'grid', gap: 10 }}>
+            <b>Your starting categories</b>
+            <div className="card-row">
+              {preview.map((c) => (
+                <span key={c.name} className="chip" data-area={c.area} title={areaShort(c.area)}>
+                  {c.name}
+                </span>
+              ))}
+            </div>
+            <p className="meta">Save something that fits none of these and Sortbox makes a new category for it.</p>
+          </div>
+
+          {morePacks.length > 0 && (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <button className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => setShowMore((v) => !v)}>
+                {showMore ? 'Hide more packs' : 'Add more starter packs'}
+              </button>
+              {showMore && (
+                <div className="pack-grid">
+                  {morePacks.map((p) => (
+                    <button key={p.id} className="pack" aria-pressed={extras.has(p.id)} onClick={() => toggle(p.id)}>
+                      <b>{p.label}</b>
+                      <div className="card-row">
+                        {p.categories.slice(0, 6).map((c) => (
+                          <span key={c.name} className="chip" data-area={c.area}>
+                            {c.name}
+                          </span>
+                        ))}
+                        {p.categories.length > 6 && <span className="meta">+{p.categories.length - 6} more</span>}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
             <button className="btn" onClick={() => setStep(1)}>
               Back

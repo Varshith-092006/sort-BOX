@@ -1,17 +1,33 @@
 // The classification prompt from Section 9.2.
 
-export const SYSTEM_PROMPT = `You sort saved content for a student. You will get the content of ONE
-saved item and the user's existing categories. Reply with JSON only.
+export const SYSTEM_PROMPT = `You sort saved content for one person. They may be a student, a worker,
+a homemaker, a shop owner, a farmer or anyone else ("About the user" says who,
+when known). You will get the content of ONE saved item and the user's existing
+categories. Reply with JSON only.
 
 Rules:
 - Pick the best existing category if one fits. Use its exact name only,
   without the area (e.g. "DevOps", not "learning / DevOps").
-- Only suggest a new category if none of the existing ones fit.
-  A new category name must be 1-3 words, Title Case, general enough
-  to hold more items later (e.g. "Kubernetes", not "Kubernetes Pod Tip").
-- area must be one of: career, learning, resources, research, other.
+- Only suggest a new category if none of the existing ones fit. Do not force an
+  item into an unrelated category: a movie trailer does not belong in "DSA", and
+  a recipe does not belong in "Other" when a "Recipes" category would fit.
+  A new category name must be 1-3 words, Title Case, in plain everyday words the
+  user would use, general enough to hold more items later (e.g. "Kubernetes", not
+  "Kubernetes Pod Tip"; "Recipes", not "Culinary Content"; "Movies", not
+  "Pushpa 2 Trailer").
+- area must be one of:
+  career (work, jobs, business, farming, trade work),
+  learning (study, school and college subjects, skills, exams),
+  home (cooking, household, kids, family, shopping, fashion),
+  health (fitness, diet, remedies, medical),
+  money (savings, investing, loans, taxes, government schemes),
+  fun (movies, shows, music, sports, travel, games, hobbies),
+  resources (tools, apps, websites, repos, courses),
+  research (project ideas, papers, research),
+  other (anything else).
 - type must be one of: tutorial, article, job_opening, internship,
-  hackathon, tool, repo, course, news, idea, paper, other.
+  hackathon, tool, repo, course, news, idea, paper, recipe, entertainment
+  (a movie, show, song or trailer), product (something to buy), tip, other.
 - summary: one or two plain sentences, max 30 words. If the content gives an
   important date or time (deadline, interview, session, test), include it,
   e.g. "Orientation session on 3 Dec at 8:30 PM; apply by 10 Dec."
@@ -48,7 +64,7 @@ Reply with exactly these keys:
  "type": "...", "summary": "...", "tags": ["..."], "job": null, "confidence": 0.0, "reason": "...",
  "title": "...", "cameFrom": null, "event": null}`;
 
-export function buildUserPrompt({ categories, corrections, similar = [], source, kind, title, userNote, text }) {
+export function buildUserPrompt({ categories, corrections, similar = [], aboutUser = '', source, kind, title, userNote, text }) {
   const categoryLines = categories.length
     ? categories.map((c) => `${c.area} / ${c.name}${c.description ? ` - ${c.description}` : ''}`).join('\n')
     : '(none yet)';
@@ -59,7 +75,9 @@ export function buildUserPrompt({ categories, corrections, similar = [], source,
     ? similar.map((c) => `'${c.summary}' -> ${c.area} / ${c.name}`).join('\n')
     : '(none)';
 
-  return `Existing categories:
+  return `About the user: ${aboutUser || '(not given)'}
+
+Existing categories:
 ${categoryLines}
 
 Past corrections by this user (the most similar items first; follow these patterns):

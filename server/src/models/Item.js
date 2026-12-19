@@ -3,7 +3,7 @@ import { SOURCES } from '../lib/detectSource.js';
 
 export const TYPES = [
   'tutorial', 'article', 'job_opening', 'internship', 'hackathon', 'tool', 'repo',
-  'course', 'news', 'idea', 'paper', 'other',
+  'course', 'news', 'idea', 'paper', 'recipe', 'entertainment', 'product', 'tip', 'other',
 ];
 export const JOB_TYPES = ['job_opening', 'internship', 'hackathon'];
 export const STATUSES = ['to_watch', 'done', 'applied', 'archived'];

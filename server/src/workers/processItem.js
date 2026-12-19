@@ -5,6 +5,8 @@
 import { config } from '../config.js';
 import { Item, JOB_TYPES } from '../models/Item.js';
 import { Category } from '../models/Category.js';
+import { User } from '../models/User.js';
+import { describeUser } from '../starterPacks.js';
 import { correctionsFor, itemQueryText } from '../ai/corrections.js';
 import { checkAgreement, similarItems } from '../ai/neighbours.js';
 import { extractContent } from '../extractors/index.js';
@@ -142,7 +144,10 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
   await setPipeline(item, 'classifying');
   const categories = await Category.find({ userId: item.userId }).select('+embedding').lean();
   const trimmed = trimForAi(content.text);
-  const { corrections, neighbours, similar } = await sortingContext(item, trimmed, categories);
+  const [{ corrections, neighbours, similar }, owner] = await Promise.all([
+    sortingContext(item, trimmed, categories),
+    User.findById(item.userId).select('profile track branch packs').lean(),
+  ]);
 
   let result;
   try {
@@ -150,6 +155,7 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
       categories,
       corrections,
       similar,
+      aboutUser: describeUser(owner),
       source: item.source,
       kind: item.input.kind,
       title: item.content.title,

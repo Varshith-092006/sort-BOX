@@ -6,6 +6,14 @@ A MERN app (MongoDB, Express, React, Node) written in plain **JavaScript**. Past
 screenshot or PDF and Sortbox reads it, sorts it into the right category (or makes a new one),
 and reminds you before deadlines pass.
 
+**For everyone, not only engineers.** At sign-up you pick who you are (school or inter
+student, degree or engineering student, working professional, construction & trades,
+homemaker, business owner, farmer...) and what you like (movies, cooking, fitness, travel...).
+You start with categories that fit your life, spread over life areas: Work & Career, Learning,
+Home & Family, Health & Fitness, Money, Fun & Entertainment, Resources, Research and Other.
+Save something that fits none of them and the AI makes a new category for it (a guitar lesson
+creates "Hobbies"), told who you are so the name is in your everyday words.
+
 ## Run it (no setup needed)
 
 ```powershell
@@ -70,7 +78,7 @@ server/src/
                         embeddings, resolveCategory (the 0.85 / 0.72 rules)
   lib/                  normalizeUrl, detectSource, safeFetch (SSRF guard), queue, events (SSE), mail
   models/               User, Category, Item, Correction, ExtractCache, ReminderSent
-  starterPacks.js       starter categories for each branch
+  starterPacks.js       "Who are you?" profiles and starter categories for each
 server/tests/           unit.test.js, api.test.js
 
 web/src/

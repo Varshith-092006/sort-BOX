@@ -1,13 +1,35 @@
 // Settings: theme, reminders, forwarding email, packs, export, log out, delete account.
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, LogOut } from 'lucide-react';
 import { api } from '../lib/api.js';
-import { BRANCHES } from '../lib/constants.js';
 import { useMe, useSortingStats, useUpdateMe } from '../features/hooks.js';
 import { EmailSaving, useInstallPrompt } from './Onboarding.jsx';
 import { useToast } from '../components/Toasts.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
+
+// Who the user is (set at sign-up). Sortbox uses it to suggest categories that fit.
+function AboutYou({ user, onChange }) {
+  const { data } = useQuery({ queryKey: ['packs'], queryFn: () => api.get('/me/packs') });
+  const profile = data?.profiles?.find((p) => p.id === user.profile);
+  const label = profile
+    ? profile.label + (user.track ? ` (${user.track})` : '')
+    : user.branch
+      ? `Engineering student (${user.branch})`
+      : 'Not set';
+  const interests = (data?.packs || []).filter((p) => p.interest && user.packs?.includes(p.id)).map((p) => p.label);
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <p style={{ fontSize: 14 }}>
+        <span className="muted">You are:</span> <b>{label}</b>
+        {interests.length > 0 && <span className="muted"> · likes {interests.join(', ')}</span>}
+      </p>
+      <button className="btn" style={{ justifySelf: 'start' }} onClick={onChange}>
+        Change, or add starter packs
+      </button>
+    </div>
+  );
+}
 
 // How often the AI got the category right, from your own answers:
 // "Right category? Yes" counts as right, moving an item out counts as wrong.
@@ -87,22 +109,7 @@ export function Settings() {
         <p className="muted" style={{ fontSize: 14 }}>
           {user.name} · {user.email}
         </p>
-        <label className="field">
-          <span>Branch</span>
-          <select className="select" value={user.branch || ''} onChange={(e) => update.mutate({ branch: e.target.value })}>
-            <option value="" disabled>
-              Choose…
-            </option>
-            {BRANCHES.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="btn" style={{ justifySelf: 'start' }} onClick={() => navigate('/onboarding')}>
-          Add starter packs
-        </button>
+        <AboutYou user={user} onChange={() => navigate('/onboarding')} />
       </section>
 
       <SortingAccuracy />

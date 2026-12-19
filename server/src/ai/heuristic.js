@@ -30,7 +30,22 @@ const RULES = [
   [/\b(research gap|open problem)\b/i, 'Research Gaps', 'research'],
   [/\b(project ideas?|final year project|mini project)\b/i, 'Project Ideas', 'research'],
   [/\b(arxiv|paper|journal|ieee|springer)\b/i, 'Papers', 'research'],
-  [/\b(recipe|travel|movie|song|meme|cricket|food)\b/i, 'Other', 'other'],
+  [/\b(recipes?|cook(ing)?|biryani|curry|masala|dal|snacks?|bake|ingredients?)\b/i, 'Recipes', 'home'],
+  [/\b(cleaning|kitchen hacks?|home hacks?|household|organi[sz]ing)\b/i, 'Home Tips', 'home'],
+  [/\b(parenting|toddler|kids|children|baby)\b/i, 'Kids', 'home'],
+  [/\b(workout|gym|yoga|exercise|fitness|weight loss)\b/i, 'Workouts', 'health'],
+  [/\b(home remed(y|ies)|diet|nutrition|doctor|health tips?)\b/i, 'Health & Remedies', 'health'],
+  [/\b(mutual funds?|sip|stocks?|investing|fixed deposit|gold rate)\b/i, 'Investing', 'money'],
+  [/\b(scheme|subsid(y|ies)|pension|pm[- ]kisan|ration card|aadhaar)\b/i, 'Govt Schemes', 'money'],
+  [/\b(savings?|budget|discount|offers?|cashback)\b/i, 'Savings', 'money'],
+  [/\b(movies?|film|trailer|box office|ott|netflix|prime video)\b/i, 'Movies', 'fun'],
+  [/\b(web series|tv show|season \d|episode)\b/i, 'Web Series', 'fun'],
+  [/\b(songs?|music|playlist|album|lyrics)\b/i, 'Music', 'fun'],
+  [/\b(cricket|football|ipl|match highlights|kabaddi)\b/i, 'Sports', 'fun'],
+  [/\b(travel|trip|tour|places to visit|itinerary)\b/i, 'Travel', 'fun'],
+  [/\b(masonry|plaster|cement|bricks?|plumbing|wiring|carpentry|construction site|shuttering)\b/i, 'Site Work', 'career'],
+  [/\b(crops?|farming|fertili[sz]er|pesticide|harvest|mandi)\b/i, 'Farming Tips', 'career'],
+  [/\b(meme|funny)\b/i, 'Other', 'other'],
 ];
 
 function detectType(text, source, categoryName) {

@@ -32,6 +32,14 @@
   --resources-bg: #f4f4f5;
   --research: #18181b;
   --research-bg: #e9e9eb;
+  --home: #18181b;
+  --home-bg: #ececee;
+  --health: #18181b;
+  --health-bg: #e6e6e8;
+  --money: #18181b;
+  --money-bg: #efeff0;
+  --fun: #18181b;
+  --fun-bg: #e8e8ea;
   --other: #52525b;
   --other-bg: #f4f4f5;
 
@@ -78,6 +86,14 @@
   --resources-bg: #1e1e1f;
   --research: #f5f5f5;
   --research-bg: #2a2a2c;
+  --home: #f5f5f5;
+  --home-bg: #2c2c2e;
+  --health: #f5f5f5;
+  --health-bg: #28282a;
+  --money: #f5f5f5;
+  --money-bg: #242426;
+  --fun: #f5f5f5;
+  --fun-bg: #2d2d30;
   --other: #a1a1aa;
   --other-bg: #1e1e1f;
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 0 1px #2a2a2c;

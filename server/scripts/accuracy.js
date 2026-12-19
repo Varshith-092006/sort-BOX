@@ -33,6 +33,7 @@ import { Item } from '../src/models/Item.js';
 import { Category } from '../src/models/Category.js';
 import { extractContent } from '../src/extractors/index.js';
 import { classify } from '../src/ai/classify.js';
+import { describeUser } from '../src/starterPacks.js';
 import { trimForAi } from '../src/lib/text.js';
 import { decideCategory, sortingContext } from '../src/workers/processItem.js';
 import { findCategory, parseCsv, score, toCsv } from '../src/lib/evaluate.js';
@@ -96,7 +97,7 @@ async function exportLabels(user) {
 }
 
 // ---------- 2. run ----------
-async function sortOnce(item, text, categories, mode) {
+async function sortOnce(item, text, categories, mode, aboutUser) {
   const started = Date.now();
   const useItems = mode === 'items';
   const { corrections, neighbours, similar } = await sortingContext(item, text, categories, {
@@ -108,6 +109,7 @@ async function sortOnce(item, text, categories, mode) {
     categories,
     corrections,
     similar,
+    aboutUser,
     source: item.source,
     kind: item.input.kind,
     title: item.content.title,
@@ -171,7 +173,7 @@ async function runTest(user) {
     for (const [i, c] of cases.entries()) {
       let r;
       try {
-        r = await sortOnce(c.item, c.text, categories, mode);
+        r = await sortOnce(c.item, c.text, categories, mode, describeUser(user));
       } catch (err) {
         r = { autoId: null, guessId: null, needsReview: true, ms: 0, said: `error: ${err.message}` };
       }

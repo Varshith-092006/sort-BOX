@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 
-export const AREAS = ['career', 'learning', 'resources', 'research', 'other'];
+// Life areas. Sortbox is for everyone, so besides study and work there are home,
+// health, money and fun. Old keys stay as they were, so no data needs moving.
+export const AREAS = ['career', 'learning', 'home', 'health', 'money', 'fun', 'resources', 'research', 'other'];
 
 const categorySchema = new mongoose.Schema(
   {

@@ -15,12 +15,28 @@ export function cleanCategoryName(raw) {
   return name.replace(/\s+-\s+.*$/, '').trim();
 }
 
+// Models sometimes answer with a label instead of the key ("Fun & Entertainment", "work").
+const AREA_ALIASES = {
+  work: 'career', jobs: 'career', job: 'career', business: 'career', farming: 'career',
+  study: 'learning', education: 'learning', school: 'learning',
+  family: 'home', household: 'home', cooking: 'home', food: 'home', kitchen: 'home', shopping: 'home',
+  fitness: 'health', medical: 'health', wellness: 'health',
+  finance: 'money', savings: 'money', schemes: 'money',
+  entertainment: 'fun', movies: 'fun', travel: 'fun', sports: 'fun', music: 'fun', hobbies: 'fun',
+  tools: 'resources', resource: 'resources', projects: 'research', ideas: 'research',
+};
+export function normalizeArea(raw) {
+  const first = String(raw || '').trim().toLowerCase().split(/[\s&/,]+/)[0];
+  if (AREAS.includes(first)) return first;
+  return AREA_ALIASES[first] || 'other';
+}
+
 export const classificationSchema = z.object({
-  area: z.enum(AREAS),
+  area: z.preprocess(normalizeArea, z.enum(AREAS)),
   category: z.string().trim().min(1).max(80).transform(cleanCategoryName).pipe(z.string().min(1).max(40)),
   isNewCategory: z.boolean().default(false),
   newCategoryDescription: z.string().max(200).nullable().optional(),
-  type: z.enum(TYPES),
+  type: z.preprocess((v) => (TYPES.includes(String(v).toLowerCase()) ? String(v).toLowerCase() : 'other'), z.enum(TYPES)),
   summary: z.string().trim().min(1).max(250),
   tags: z.array(z.string().trim().toLowerCase().min(1).max(30)).min(1).max(8),
   job: z

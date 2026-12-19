@@ -211,3 +211,49 @@ describe('right category? and sorting stats', () => {
     expect(body.suggestions.some((s) => [s.from.name, s.into.name].sort().join() === 'Sys Design,System Design')).toBe(false);
   });
 });
+
+describe('Sortbox for everyone', () => {
+  it('sets up a homemaker with home categories, not engineering ones', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/v1/auth/signup').send({ name: 'Home', email: 'home@example.com', password: 'password123' }).expect(201);
+    const packs = (await agent.get('/api/v1/me/packs').expect(200)).body;
+    expect(packs.profiles.find((p) => p.id === 'inter').tracks).toContain('BiPC');
+    expect(packs.packs.find((p) => p.id === 'movies').interest).toBe(true);
+
+    const { body } = await agent.patch('/api/v1/me').send({ profile: 'homemaker', packs: ['movies'], onboarded: true }).expect(200);
+    expect(body.user).toMatchObject({ profile: 'homemaker', packs: ['common', 'homemaker', 'movies'] });
+    const names = (await agent.get('/api/v1/categories').expect(200)).body.categories.map((c) => c.name);
+    expect(names).toEqual(expect.arrayContaining(['Recipes', 'Kids', 'Savings', 'Movies', 'Other']));
+    expect(names).not.toContain('DSA');
+    expect(names).not.toContain('Hackathons');
+  });
+
+  it('keeps the group for inter students and ignores a made-up one', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/v1/auth/signup').send({ name: 'S', email: 'inter@example.com', password: 'password123' }).expect(201);
+    const ok = await agent.patch('/api/v1/me').send({ profile: 'inter', track: 'BiPC' }).expect(200);
+    expect(ok.body.user).toMatchObject({ track: 'BiPC', packs: ['common', 'inter_bipc'] });
+    const bad = await agent.patch('/api/v1/me').send({ profile: 'inter', track: 'XYZ' }).expect(200);
+    expect(bad.body.user.track).toBeNull();
+  });
+
+  it('creates a new category when nothing fits (a movie for a construction worker)', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/v1/auth/signup').send({ name: 'T', email: 'trades@example.com', password: 'password123' }).expect(201);
+    await agent.patch('/api/v1/me').send({ profile: 'trades', onboarded: true }).expect(200);
+    const before = (await agent.get('/api/v1/categories').expect(200)).body.categories.map((c) => c.name);
+    expect(before).toContain('Site Work');
+    expect(before).not.toContain('Movies');
+
+    const { body } = await agent
+      .post('/api/v1/items')
+      .send({ text: 'New Telugu movie trailer released today, the film hits theatres this Friday. Watch the movie trailer now.' })
+      .expect(201);
+    await processItem(body.item.id);
+    const item = (await agent.get(`/api/v1/items/${body.item.id}`).expect(200)).body.item;
+    const after = (await agent.get('/api/v1/categories').expect(200)).body.categories;
+    const movies = after.find((c) => c.name === 'Movies');
+    expect(movies).toMatchObject({ area: 'fun' });
+    expect(item.category?.name || item.categoryHintName).toBe('Movies');
+  });
+});

@@ -8,6 +8,10 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, default: null }, // null for Google-only accounts
     googleId: { type: String, default: null, index: { sparse: true } },
     branch: { type: String, enum: ['CSE', 'ECE', 'EEE', 'MECH', 'CIVIL', 'OTHER', null], default: null },
+    // "Who are you?": school, inter, degree, engineering, professional, trades,
+    // homemaker, business, farmer, other. track = branch / group / course.
+    profile: { type: String, default: null },
+    track: { type: String, default: null },
     packs: { type: [String], default: [] },
     onboarded: { type: Boolean, default: false },
     // "u-8f3k2" -> u-8f3k2@in.sortbox.app (forwarding email)
@@ -33,6 +37,8 @@ userSchema.methods.toPublic = function toPublic() {
     name: this.name,
     email: this.email,
     branch: this.branch,
+    profile: this.profile,
+    track: this.track,
     packs: this.packs,
     onboarded: this.onboarded,
     inboundEmailKey: this.inboundEmailKey,

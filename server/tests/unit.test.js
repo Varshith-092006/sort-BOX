@@ -104,9 +104,15 @@ describe('AI output schema', () => {
   it('accepts a valid reply and lowercases tags', () => {
     expect(classificationSchema.parse(good).tags).toEqual(['kafka', 'partitions']);
   });
-  it('rejects a wrong area or type', () => {
-    expect(classificationSchema.safeParse({ ...good, area: 'fun' }).success).toBe(false);
-    expect(classificationSchema.safeParse({ ...good, type: 'reel' }).success).toBe(false);
+  it('understands area labels and falls back for unknown areas and types', () => {
+    const parse = (o) => classificationSchema.parse({ ...good, ...o });
+    expect(parse({ area: 'fun' }).area).toBe('fun');
+    expect(parse({ area: 'Home & Family' }).area).toBe('home');
+    expect(parse({ area: 'Entertainment' }).area).toBe('fun');
+    expect(parse({ area: 'work' }).area).toBe('career');
+    expect(parse({ area: 'spaceships' }).area).toBe('other');
+    expect(parse({ type: 'reel' }).type).toBe('other');
+    expect(parse({ type: 'recipe' }).type).toBe('recipe');
   });
   it('rejects a guessed, non-ISO deadline', () => {
     expect(classificationSchema.safeParse({ ...good, job: { deadline: 'next friday' } }).success).toBe(false);

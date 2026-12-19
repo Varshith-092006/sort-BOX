@@ -4,6 +4,25 @@
 // Rules are checked in order: put more specific words first ("AI Tools" before "AI").
 
 const RULES = [
+  // Everyday life (Sortbox is for everyone, not only engineers)
+  [/recipe|cook|food|kitchen|snack|baking|sweets/i, 'cooking'],
+  [/remed|health|medical|doctor|diet|nutrition/i, 'health'],
+  [/workout|fitness|gym|yoga|exercise/i, 'fitness'],
+  [/\bkids?\b|child|parent|baby/i, 'kids'],
+  [/home|household|cleaning|organi[sz]/i, 'home'],
+  [/fashion|beauty|skincare|makeup|cloth/i, 'fashion'],
+  [/shopping|deals?\b|\bbuy\b/i, 'shopping'],
+  [/movie|film|series|\bshows?\b|cinema|ott/i, 'movies'],
+  [/music|songs?|playlist/i, 'music'],
+  [/sport|cricket|football/i, 'sports'],
+  [/travel|trips?\b|tour/i, 'travel'],
+  [/farm|crop|weather|mandi|market price|agri/i, 'farming'],
+  [/site work|safety|building|masonry|plumb|electrician|carpent|labour|contract/i, 'civil'],
+  [/scheme|pension|subsid/i, 'government'],
+  [/business|marketing|supplier|\bshop\b|store/i, 'shop'],
+  [/saving|money|invest|finance|accounts?\b|\bgst\b|tax|loan|budget/i, 'money'],
+  [/neet|jee|eamcet|ca foundation/i, 'exam'],
+  [/maths?\b|science|physics|chemistry|biology|history|economics|civics|social studies|subject|school|lab work|higher studies|commerce/i, 'school'],
   [/interview/i, 'interview'],
   [/intern/i, 'internship'],
   [/hackathon|contest|competition/i, 'hackathon'],
@@ -37,6 +56,10 @@ const RULES = [
 const AREA_FALLBACK = {
   career: 'career',
   learning: 'learning',
+  home: 'home',
+  health: 'health',
+  money: 'money',
+  fun: 'movies',
   resources: 'tools',
   research: 'research',
   other: 'other',

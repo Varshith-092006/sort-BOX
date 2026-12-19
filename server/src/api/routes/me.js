@@ -4,7 +4,7 @@ import { User } from '../../models/User.js';
 import { Category } from '../../models/Category.js';
 import { Item } from '../../models/Item.js';
 import { Correction, ReminderSent } from '../../models/misc.js';
-import { PACKS } from '../../starterPacks.js';
+import { PACKS, PROFILES, expandPacks, profilePacks } from '../../starterPacks.js';
 import { seedPacks } from '../../services/categories.js';
 import { deleteUploads } from '../../lib/files.js';
 import { HttpError } from '../middleware/errors.js';
@@ -41,12 +41,22 @@ router.get('/sorting-stats', async (req, res) => {
   });
 });
 
-// The pack list for onboarding (with a live preview of the categories).
+// Profiles ("Who are you?") and packs for onboarding, with a live preview of the categories.
 router.get('/packs', (_req, res) => {
   res.json({
+    profiles: Object.entries(PROFILES).map(([id, p]) => ({
+      id,
+      label: p.label,
+      hint: p.hint,
+      trackLabel: p.trackLabel || null,
+      tracks: p.tracks ? Object.keys(p.tracks) : [],
+      packs: p.packs,
+      trackPacks: p.tracks || {},
+    })),
     packs: Object.entries(PACKS).map(([id, p]) => ({
       id,
       label: p.label,
+      interest: !!p.interest,
       categories: p.categories.map(([area, name]) => ({ area, name })),
     })),
   });
@@ -55,6 +65,8 @@ router.get('/packs', (_req, res) => {
 const patchSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   branch: z.enum(['CSE', 'ECE', 'EEE', 'MECH', 'CIVIL', 'OTHER']).optional(),
+  profile: z.enum(Object.keys(PROFILES)).nullable().optional(),
+  track: z.string().trim().max(20).nullable().optional(),
   packs: z.array(z.enum(Object.keys(PACKS))).optional(),
   onboarded: z.boolean().optional(),
   settings: z
@@ -72,12 +84,19 @@ router.patch('/', async (req, res) => {
   const user = await currentUser(req);
   if (body.name !== undefined) user.name = body.name;
   if (body.branch !== undefined) user.branch = body.branch;
+  if (body.profile !== undefined) {
+    user.profile = body.profile;
+    const tracks = PROFILES[body.profile]?.tracks;
+    user.track = tracks && tracks[body.track] ? body.track : null;
+    if (body.profile === 'engineering' && user.track) user.branch = user.track;
+  }
   if (body.onboarded !== undefined) user.onboarded = body.onboarded;
   if (body.settings) {
     for (const [k, v] of Object.entries(body.settings)) user.settings[k] = v;
   }
-  if (body.packs) {
-    const packs = [...new Set(['common', ...body.packs])];
+  if (body.packs || body.profile !== undefined) {
+    // The profile's packs are always kept; body.packs adds interests and extras.
+    const packs = expandPacks([...profilePacks(user.profile, user.track), ...(body.packs || user.packs || [])]);
     user.packs = packs;
     await seedPacks(user._id, packs); // adds new packs' categories; never deletes
   }
