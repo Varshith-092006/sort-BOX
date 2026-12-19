@@ -2,7 +2,7 @@
 // and a bottom tab bar on mobile (Section 12.5).
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarClock, FolderOpen, Home, Plus, Search, User } from 'lucide-react';
+import { CalendarClock, FolderOpen, Home, Plus, Search, User, MessageCircleQuestion } from 'lucide-react';
 import { Sidebar } from './Sidebar.jsx';
 import { ItemDetail } from './ItemDetail.jsx';
 import { UiProvider, useUi } from './UiContext.jsx';
@@ -96,9 +96,9 @@ function Shell() {
             <Plus size={22} />
           </span>
         </button>
-        <NavLink to="/upcoming">
-          <CalendarClock size={20} />
-          Upcoming
+        <NavLink to="/ask">
+          <MessageCircleQuestion size={20} />
+          Ask
         </NavLink>
         <NavLink to="/settings">
           <User size={20} />

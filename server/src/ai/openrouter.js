@@ -28,12 +28,13 @@ async function post(path, body) {
   return JSON.parse(text);
 }
 
-export async function chatJson({ model, system, user, messages }) {
+export async function chatJson({ model, system, user, messages, maxTokens = 500, temperature = 0.1 }) {
   const data = await post('/chat/completions', {
     model,
-    temperature: 0.1,
-    max_tokens: 500,
+    temperature,
+    max_tokens: maxTokens,
     response_format: { type: 'json_object' },
+    usage: { include: true }, // OpenRouter then reports the cost in US dollars
     messages: messages || [
       { role: 'system', content: system },
       { role: 'user', content: user },
@@ -42,6 +43,7 @@ export async function chatJson({ model, system, user, messages }) {
   return {
     content: data.choices?.[0]?.message?.content || '',
     tokens: data.usage?.total_tokens || 0,
+    cost: Number(data.usage?.cost) || 0,
     model: data.model || model,
   };
 }

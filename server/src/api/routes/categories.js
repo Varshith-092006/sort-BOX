@@ -8,6 +8,8 @@ import { embedOne } from '../../ai/embed.js';
 import { nameKey } from '../../lib/text.js';
 import { HttpError } from '../middleware/errors.js';
 import { mergeSuggestions } from '../../services/mergeSuggestions.js';
+import { config } from '../../config.js';
+import crypto from 'node:crypto';
 
 const router = Router();
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
@@ -22,6 +24,7 @@ const publicCategory = (c) => ({
   createdBy: c.createdBy,
   itemCount: c.itemCount,
   order: c.order,
+  shareUrl: c.shareToken ? `${config.appUrl}/s/${c.shareToken}` : null,
 });
 
 async function findOwn(userId, id) {
@@ -54,6 +57,28 @@ router.get('/merge-suggestions', async (req, res) => {
 });
 
 // "Keep both": stop suggesting to merge these two.
+// Share a category as a read-only link anyone can open (no login): /s/<token>.
+// The link only shows what is in this category (titles, summaries, links and
+// pictures), never notes, other categories or anything about the account.
+router.post('/:id/share', async (req, res) => {
+  const c = await findOwn(req.userId, req.params.id);
+  if (!c.shareToken) {
+    c.shareToken = crypto.randomBytes(12).toString('base64url');
+    c.sharedAt = new Date();
+    await c.save();
+  }
+  res.json({ category: publicCategory(c) });
+});
+
+// Stop sharing: the old link stops working at once.
+router.delete('/:id/share', async (req, res) => {
+  const c = await findOwn(req.userId, req.params.id);
+  c.shareToken = undefined;
+  c.sharedAt = null;
+  await c.save();
+  res.json({ category: publicCategory(c) });
+});
+
 router.post('/:id/keep-apart', async (req, res) => {
   const { otherId } = z.object({ otherId: objectId }).parse(req.body);
   const a = await findOwn(req.userId, req.params.id);

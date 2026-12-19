@@ -25,7 +25,7 @@ const searchSchema = z.object({
   status: z.enum([...STATUSES, 'active']).optional(),
 });
 
-async function keywordSearch(filter, q) {
+export async function keywordSearch(filter, q) {
   // 1) MongoDB text index: whole words, ranked by relevance.
   const byText = await Item.find({ ...filter, $text: { $search: q } }, { score: { $meta: 'textScore' } })
     .sort({ score: { $meta: 'textScore' } })
@@ -46,7 +46,7 @@ async function keywordSearch(filter, q) {
   return [...byText, ...byPrefix].map((d) => String(d._id)).filter((id) => !seen.has(id) && seen.add(id)).slice(0, TOP);
 }
 
-async function meaningSearch(filter, q) {
+export async function meaningSearch(filter, q) {
   const vector = await embedOne(q);
 
   if (config.useAtlasVector) {

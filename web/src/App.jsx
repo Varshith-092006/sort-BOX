@@ -13,6 +13,11 @@ import { ManageCategories } from './pages/ManageCategories.jsx';
 import { Settings } from './pages/Settings.jsx';
 import { Browse } from './pages/Browse.jsx';
 import { Shared } from './pages/Shared.jsx';
+import { AskPage } from './pages/AskPage.jsx';
+import { SharedCategory } from './pages/SharedCategory.jsx';
+import { Watchlist } from './pages/Watchlist.jsx';
+import { Applications } from './pages/Applications.jsx';
+import { Insights } from './pages/Insights.jsx';
 
 function RequireUser({ children }) {
   const { data: user } = useMe();
@@ -41,6 +46,7 @@ export function App() {
         }
       />
       <Route path="/shared" element={<Shared />} />
+      <Route path="/s/:token" element={<SharedCategory />} />
       <Route
         element={
           <RequireUser>
@@ -58,6 +64,10 @@ export function App() {
         <Route path="categories" element={<ManageCategories />} />
         <Route path="settings" element={<Settings />} />
         <Route path="browse" element={<Browse />} />
+        <Route path="ask" element={<AskPage />} />
+        <Route path="watchlist" element={<Watchlist />} />
+        <Route path="applications" element={<Applications />} />
+        <Route path="insights" element={<Insights />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

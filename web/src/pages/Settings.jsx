@@ -1,5 +1,5 @@
 // Settings: theme, reminders, forwarding email, packs, export, log out, delete account.
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, LogOut } from 'lucide-react';
 import { api } from '../lib/api.js';
@@ -7,6 +7,8 @@ import { useMe, useSortingStats, useUpdateMe } from '../features/hooks.js';
 import { EmailSaving, useInstallPrompt } from './Onboarding.jsx';
 import { useToast } from '../components/Toasts.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
+import { ResumeSettings } from '../components/ResumeSettings.jsx';
+import { WhatsAppSettings } from '../components/WhatsAppSettings.jsx';
 
 // Who the user is (set at sign-up). Sortbox uses it to suggest categories that fit.
 function AboutYou({ user, onChange }) {
@@ -113,6 +115,11 @@ export function Settings() {
       </section>
 
       <SortingAccuracy />
+      <Link to="/insights" className="btn" style={{ justifySelf: 'start' }}>
+        See Insights: accuracy by week, AI cost and speed
+      </Link>
+
+      <ResumeSettings user={user} />
 
       <section className="panel" style={{ display: 'grid', gap: 12 }}>
         <b>Appearance</b>
@@ -132,6 +139,10 @@ export function Settings() {
           <input type="checkbox" checked={user.settings.emailReminders} onChange={(e) => setSetting('emailReminders', e.target.checked)} />
           Email me a daily digest of close deadlines (8:00 AM)
         </label>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
+          <input type="checkbox" checked={user.settings.weeklyDigest !== false} onChange={(e) => setSetting('weeklyDigest', e.target.checked)} />
+          Every Sunday, email me up to 5 things I saved and never opened
+        </label>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 14 }}>
           Remind me
           {[7, 3, 1].map((d) => (
@@ -146,6 +157,7 @@ export function Settings() {
         <b>Ways to save</b>
         <b style={{ fontSize: 14 }}>Emails</b>
         <EmailSaving user={user} />
+        <WhatsAppSettings />
         {install && (
           <button className="btn" style={{ justifySelf: 'start' }} onClick={() => install.prompt()}>
             Install the app (adds Sortbox to the Share menu on Android)

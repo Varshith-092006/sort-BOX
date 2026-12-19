@@ -20,10 +20,14 @@ const categorySchema = new mongoose.Schema(
     order: { type: Number, default: 0 },
     // Categories the user said are different ("Keep both"): never suggest merging them.
     keepApart: [{ type: mongoose.Schema.Types.ObjectId }],
+    // Read-only public link (/s/<token>) to share this category with family or friends.
+    shareToken: { type: String, default: undefined },
+    sharedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
 categorySchema.index({ userId: 1, slug: 1 }, { unique: true });
+categorySchema.index({ shareToken: 1 }, { unique: true, sparse: true });
 
 export const Category = mongoose.model('Category', categorySchema);

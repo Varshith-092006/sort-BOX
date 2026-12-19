@@ -42,3 +42,21 @@ const reminderSentSchema = new mongoose.Schema(
 // One reminder per item, per kind (deadline or event), per "days before".
 reminderSentSchema.index({ itemId: 1, kind: 1, daysBefore: 1 }, { unique: true });
 export const ReminderSent = mongoose.model('ReminderSent', reminderSentSchema);
+
+// One accuracy-test run (scripts/accuracy.js) for one model: numbers only, no item text.
+// Shown on the Insights page as "Model comparison".
+const evalRunSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    model: { type: String, required: true },
+    mode: String,
+    cases: Number,
+    accuracy: Number, // filed in the right category, no help
+    guessAccuracy: Number, // best guess right (including ones it asked about)
+    needsReviewRate: Number,
+    medianMs: Number,
+    costPerItem: Number, // US dollars
+  },
+  { timestamps: true },
+);
+export const EvalRun = mongoose.model('EvalRun', evalRunSchema);

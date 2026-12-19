@@ -44,6 +44,8 @@ export const config = {
   aiModel: env.AI_MODEL || 'google/gemini-2.5-flash-lite',
   aiFallbackModel: env.AI_FALLBACK_MODEL || 'openai/gpt-4o-mini',
   embedModel: env.EMBED_MODEL || 'openai/text-embedding-3-small',
+  // Ask Sortbox runs once per question (not per saved item), so it can use a stronger model.
+  askModel: env.ASK_MODEL || 'openai/gpt-4o-mini',
 
   sameThreshold: Number(env.SAME_CATEGORY_THRESHOLD || 0.85),
   maybeThreshold: Number(env.MAYBE_CATEGORY_THRESHOLD || 0.72),
@@ -51,6 +53,9 @@ export const config = {
 
   googleClientId: checkGoogleClientId(env.GOOGLE_CLIENT_ID),
   youtubeApiKey: env.YOUTUBE_API_KEY || '',
+  // Optional: shows which OTT apps (Netflix, Prime, Hotstar…) stream a saved film in India.
+  // Free key from themoviedb.org (v3 API key or v4 read token). Without it, a JustWatch search link is shown.
+  tmdbKey: env.TMDB_API_KEY || '',
   githubToken: env.GITHUB_TOKEN || '',
 
   smtpUrl: env.SMTP_URL || '',
@@ -61,6 +66,13 @@ export const config = {
   // CloudMailin (free): your address, e.g. abc123@cloudmailin.net, and a secret for the webhook URL.
   cloudmailinAddress: (env.CLOUDMAILIN_ADDRESS || '').trim().toLowerCase(),
   inboundEmailSecret: env.INBOUND_EMAIL_SECRET || '',
+  // Save from WhatsApp (Meta WhatsApp Cloud API). All four are needed to turn it on.
+  whatsappToken: env.WHATSAPP_TOKEN || '',
+  whatsappPhoneId: env.WHATSAPP_PHONE_ID || '',
+  whatsappVerifyToken: env.WHATSAPP_VERIFY_TOKEN || '',
+  whatsappAppSecret: env.WHATSAPP_APP_SECRET || '',
+  // The number people message, shown in Settings, e.g. 919876543210.
+  whatsappNumber: (env.WHATSAPP_NUMBER || '').replace(/\D/g, ''),
   // Key for POST /api/v1/cron/reminders (called daily by GitHub Actions). Falls back to INBOUND_EMAIL_SECRET.
   cronSecret: env.CRON_SECRET || env.INBOUND_EMAIL_SECRET || '',
   mailgunSigningKey: env.MAILGUN_SIGNING_KEY || '',

@@ -1,7 +1,8 @@
 // Home: greeting, Upcoming deadlines strip, Needs review count, counts per area, recently saved.
 import { Link } from 'react-router-dom';
 import { Inbox, Plus } from 'lucide-react';
-import { useItems, useMe, useStats, useUpcoming } from '../features/hooks.js';
+import { useForgotten, useItems, useMe, useStats, useUpcoming } from '../features/hooks.js';
+import { CategoryChip } from '../components/CategoryChip.jsx';
 import { AREAS } from '../lib/constants.js';
 import { greeting } from '../lib/format.js';
 import { DeadlineChip, EventChip } from '../components/CategoryChip.jsx';
@@ -13,6 +14,7 @@ export function Home() {
   const { data: user } = useMe();
   const { data: stats } = useStats();
   const { data: upcoming } = useUpcoming(14);
+  const { data: forgotten } = useForgotten();
   const items = useItems({ status: 'active' });
   const list = items.data?.pages.flatMap((p) => p.items) || [];
   const firstName = (user?.name || '').split(' ')[0];
@@ -45,6 +47,21 @@ export function Home() {
                 </b>
                 <EventChip event={i.event} />
                 <DeadlineChip deadline={i.job?.deadline} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {forgotten?.items?.length > 1 && (
+        <section style={{ display: 'grid', gap: 8 }}>
+          <div className="section-label">You saved these and never opened them</div>
+          <div className="upcoming-strip">
+            {forgotten.items.map((i) => (
+              <button key={i.id} className="deadline-card" onClick={() => ui.selectItem(i.id)}>
+                <b style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.content.title || i.ai.summary}</b>
+                <span className="meta">Saved {new Date(i.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+                <CategoryChip item={i} />
               </button>
             ))}
           </div>

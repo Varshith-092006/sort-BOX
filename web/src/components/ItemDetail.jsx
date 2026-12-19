@@ -2,6 +2,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ExternalLink, Pin, PinOff, RotateCw, Trash2, X } from 'lucide-react';
 import { useItem, useUpdateItem } from '../features/hooks.js';
+import { api } from '../lib/api.js';
+import { ShoppingListButton, isRecipe } from './ShoppingListDialog.jsx';
+import { WhereToWatch } from '../pages/Watchlist.jsx';
+import { ResumeMatch } from './ResumeMatch.jsx';
+import { STAGES } from '../pages/Applications.jsx';
 import { SOURCES, STATUSES, TYPES, JOB_TYPES, areaShort } from '../lib/constants.js';
 import { isoDate, timeAgo } from '../lib/format.js';
 import { CategoryChip, DeadlineChip, EventChip } from './CategoryChip.jsx';
@@ -49,6 +54,11 @@ export function ItemDetail({ id }) {
   useEffect(() => {
     if (error) ui.selectItem(null);
   }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Remember that it was opened ("you forgot these" only shows items never opened).
+  useEffect(() => {
+    if (id) api.post(`/items/${id}/opened`).catch(() => {});
+  }, [id]);
 
   if (isLoading || !item) {
     return (
@@ -163,6 +173,38 @@ export function ItemDetail({ id }) {
           </div>
         )}
 
+        {isJob && item.pipeline === 'ready' && <ResumeMatch item={item} />}
+
+        {isRecipe(item) && item.pipeline === 'ready' && (
+          <ShoppingListButton recipes={[item]} label="Make a shopping list" className="btn" />
+        )}
+
+        {item.similarTo && (
+          // Same meaning as something saved earlier (from any link).
+          <div className="hint-box">
+            <span>
+              You saved something like this before: <b>{item.similarTo.title}</b>
+            </span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn btn-sm" onClick={() => ui.selectItem(item.similarTo.id)}>
+                Open it
+              </button>
+              <button className="btn btn-sm btn-ghost" onClick={() => patch({ notDuplicate: true }, 'Kept both')}>
+                Keep both
+              </button>
+              <button
+                className="btn btn-sm btn-ghost"
+                onClick={async () => {
+                  const ok = await confirm({ tone: 'danger', title: 'Delete this copy?', message: 'The older one stays in Sortbox.', confirmLabel: 'Delete this one' });
+                  if (ok) ui.remove(item);
+                }}
+              >
+                Delete this one
+              </button>
+            </div>
+          </div>
+        )}
+
         {item.pipeline === 'ready' && item.category && item.ai.model && !item.checkedAt && !item.categoryHintName && (
           // One tap tells Sortbox it got this right (or opens Move). Each answer is
           // counted in the live accuracy (Settings) and makes this item a trusted example.
@@ -199,6 +241,18 @@ export function ItemDetail({ id }) {
               ))}
             </select>
           </div>
+          {item.media?.title && (
+            <div className="detail-row">
+              <span>Watch</span>
+              <span style={{ display: 'grid', gap: 6 }}>
+                <span>
+                  {item.media.title}
+                  {item.media.year ? ` (${item.media.year})` : ''}
+                </span>
+                <WhereToWatch item={item} />
+              </span>
+            </div>
+          )}
           {item.ai.type && (
             <div className="detail-row">
               <span>Type</span>
@@ -225,6 +279,22 @@ export function ItemDetail({ id }) {
           )}
           {(isJob || item.job?.deadline) && (
             <>
+              {isJob && (
+                <div className="detail-row">
+                  <span>Stage</span>
+                  <select
+                    className="select"
+                    value={item.application?.stage || (item.status === 'applied' ? 'applied' : 'saved')}
+                    onChange={(e) => patch({ stage: e.target.value }, 'Moved on your Applications board')}
+                  >
+                    {STAGES.map(([k, l]) => (
+                      <option key={k} value={k}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {item.job?.company && (
                 <div className="detail-row">
                   <span>Company</span>

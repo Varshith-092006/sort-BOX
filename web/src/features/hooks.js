@@ -202,3 +202,17 @@ export function useCategoryMutations() {
     reorder: useMutation({ mutationFn: (order) => api.post('/categories/reorder', { order }), onSuccess: done }),
   };
 }
+
+// Under 'items' so it refreshes whenever an item changes (Watched tick, move, delete).
+export function useWatchlist() {
+  return useQuery({ queryKey: ['items', 'watchlist'], queryFn: () => api.get('/watchlist') });
+}
+
+export function useApplications() {
+  return useQuery({ queryKey: ['items', 'applications'], queryFn: () => api.get('/applications') });
+}
+
+// Home: saved over a week ago and never opened.
+export function useForgotten() {
+  return useQuery({ queryKey: ['items', 'forgotten'], queryFn: () => api.get('/forgotten'), staleTime: 5 * 60_000 });
+}

@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { Item } from '../../models/Item.js';
+import { Item, JOB_TYPES } from '../../models/Item.js';
 import { Category } from '../../models/Category.js';
 import { User } from '../../models/User.js';
 import { ingest, serializeItem, POPULATE } from '../../services/items.js';
@@ -10,10 +10,39 @@ import { upload, storeUpload } from '../upload.js';
 import { requireAuth } from '../middleware/auth.js';
 import { config } from '../../config.js';
 import { sendReminders } from '../../workers/reminders.js';
+import { watchlistItems } from '../../services/watch.js';
+import { forgottenItems, sendWeeklyDigest } from '../../workers/digest.js';
 
 const router = Router();
 
 // Items with deadlines in the next N days (default 14).
+// Films and shows the user saved, newest first (Watched = status "done").
+router.get('/watchlist', requireAuth, async (req, res) => {
+  const items = await watchlistItems(req.userId);
+  await Item.populate(items, POPULATE);
+  res.json({ items: items.map((i) => serializeItem(i)) });
+});
+
+// Application tracker: saved jobs, internships and hackathons, plus anything given a stage.
+router.get('/applications', requireAuth, async (req, res) => {
+  const items = await Item.find({
+    userId: req.userId,
+    status: { $ne: 'archived' },
+    pipeline: { $in: ['ready', 'needs_review'] },
+    $or: [{ 'ai.type': { $in: JOB_TYPES } }, { 'application.stage': { $exists: true, $ne: null } }],
+  })
+    .sort({ createdAt: -1 })
+    .limit(400)
+    .populate(POPULATE);
+  res.json({ items: items.map((i) => serializeItem(i)) });
+});
+
+// Home: "You saved these and never opened them".
+router.get('/forgotten', requireAuth, async (req, res) => {
+  const items = await forgottenItems(req.userId, { limit: 4 });
+  res.json({ items: items.map((i) => serializeItem(i)) });
+});
+
 router.get('/upcoming', requireAuth, async (req, res) => {
   const { days } = z.object({ days: z.coerce.number().int().min(1).max(365).default(14) }).parse(req.query);
   const start = new Date();
@@ -45,6 +74,8 @@ router.post('/cron/reminders', async (req, res) => {
     crypto.timingSafeEqual(Buffer.from(given), Buffer.from(config.cronSecret));
   if (!ok) return res.status(401).json({ error: 'Bad key' });
   const report = await sendReminders();
+  // Sundays: the weekly "you saved these and forgot" email (no-op on other days).
+  report.digest = await sendWeeklyDigest().catch((err) => ({ errors: [err.message] }));
   // A non-200 answer makes the GitHub job fail and show why (e.g. SMTP_URL missing),
   // and GitHub then emails you about the failed run.
   res.status(report.errors.length ? 503 : 200).json({ ok: !report.errors.length, ...report });

@@ -50,9 +50,19 @@ Rules:
   webinar, exam, contest round, meeting), fill
   {"title": "Orientation session", "date": "YYYY-MM-DD", "time": "HH:MM"}.
   time is 24-hour India time (IST), or null if no time is given. If several
-  are listed, use the next upcoming one. Otherwise event is null.
+  are listed, use the next upcoming one. Also fill event when the user's own
+  note or voice note asks to be reminded or says to do something by a day
+  ("apply for the scheme by Friday", "pay rent on 5th", "remind me tomorrow at
+  6pm to call the bank"): title is the task, e.g. "Apply for the scheme".
+  Otherwise event is null.
 - Dates: use only dates written in the content, never guess. If a date has no
   year ("3rd Dec"), use the next such date on or after today's date (given below).
+  Days like "Friday", "tomorrow" or "next Monday" mean the next such day after
+  today (today's date and weekday are given below).
+- media: only when the item is about ONE specific film or show (its trailer,
+  review, scene, song or "where to watch"), fill
+  {"title": "Pushpa 2: The Rule", "kind": "movie", "year": 2024}; kind is
+  "movie" or "show", year may be null. Otherwise media is null.
 - The user's past corrections and similar items they already sorted show how
   THIS user sorts. Follow those patterns when the new item is about the same thing.
 - confidence: 0 to 1, how sure you are about the category. If the content is
@@ -72,7 +82,14 @@ Rules:
 Reply with exactly these keys:
 {"topic": "...", "area": "...", "category": "...", "isNewCategory": false, "newCategoryDescription": null,
  "type": "...", "summary": "...", "tags": ["..."], "job": null, "confidence": 0.0, "reason": "...",
- "title": "...", "cameFrom": null, "event": null}`;
+ "title": "...", "cameFrom": null, "event": null, "media": null}`;
+
+// "2026-12-19 (Saturday)" in India time, so "by Friday" can be worked out.
+export function todayInIndia(now = new Date()) {
+  const ist = new Date(now.getTime() + 5.5 * 3600 * 1000);
+  const day = ist.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  return `${ist.toISOString().slice(0, 10)} (${day})`;
+}
 
 export function buildUserPrompt({ categories, corrections, similar = [], aboutUser = '', source, kind, title, userNote, text }) {
   const categoryLines = categories.length
@@ -96,7 +113,7 @@ ${correctionLines}
 Similar items this user already sorted (most similar first):
 ${similarLines}
 
-Today's date: ${new Date().toISOString().slice(0, 10)}
+Today's date: ${todayInIndia()}
 
 Item:
 source: ${source}

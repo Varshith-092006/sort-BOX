@@ -12,6 +12,9 @@
 //       Delete a row to leave an item out.
 // 2. Run the test:
 //      npm run accuracy [-- --modes none,recent,similar,items]
+//      npm run accuracy -- --models google/gemini-2.5-flash-lite,openai/gpt-4o-mini
+//        compares AI models (mode "items" unless --modes is given) and saves the
+//        numbers for the Insights page (Model comparison).
 //    -> prints the scores and writes server/eval/accuracy-report.md
 //
 // Each item is sorted four ways, to show what each kind of learning adds:
@@ -38,6 +41,7 @@ import { trimForAi } from '../src/lib/text.js';
 import { decideCategory, sortingContext } from '../src/workers/processItem.js';
 import { findCategory, parseCsv, score, toCsv } from '../src/lib/evaluate.js';
 import { aiEnabled } from '../src/ai/openrouter.js';
+import { EvalRun } from '../src/models/misc.js';
 
 const EVAL_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'eval');
 const LABELS = path.join(EVAL_DIR, 'labels.csv');
@@ -97,7 +101,7 @@ async function exportLabels(user) {
 }
 
 // ---------- 2. run ----------
-async function sortOnce(item, text, categories, mode, aboutUser) {
+async function sortOnce(item, text, categories, mode, aboutUser, model) {
   const started = Date.now();
   const useItems = mode === 'items';
   const { corrections, neighbours, similar } = await sortingContext(item, text, categories, {
@@ -115,6 +119,7 @@ async function sortOnce(item, text, categories, mode, aboutUser) {
     title: item.content.title,
     userNote: item.input.userNote,
     text,
+    model,
   });
   if (!result) return { autoId: null, guessId: null, needsReview: true, ms: Date.now() - started, said: '(no valid answer)' };
   const { confident, decision, disagreement } = await decideCategory({ result, item, text, categories, neighbours });
@@ -126,6 +131,7 @@ async function sortOnce(item, text, categories, mode, aboutUser) {
     needsReview: !confident,
     createsNew: confident && !existing,
     ms: Date.now() - started,
+    cost: result.cost || 0,
     said: `${result.area} / ${result.category} (${Math.round(result.confidence * 100)}%)${disagreement ? `; similar items: ${disagreement.name}` : ''}`,
   };
 }
@@ -133,7 +139,11 @@ async function sortOnce(item, text, categories, mode, aboutUser) {
 async function runTest(user) {
   if (!fs.existsSync(LABELS)) throw new Error(`No ${LABELS} yet. Run: npm run accuracy -- export`);
   if (!aiEnabled()) console.warn('No OPENROUTER_API_KEY: testing the offline keyword sorter instead of the AI.');
-  const modes = flag('modes', 'none,recent,similar,items').split(',').map((m) => m.trim());
+  const models = flag('models', '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const modes = flag('modes', models.length ? 'items' : 'none,recent,similar,items').split(',').map((m) => m.trim());
   const categories = await Category.find({ userId: user._id }).select('+embedding').lean();
   const labels = parseCsv(fs.readFileSync(LABELS, 'utf8'));
 
@@ -166,6 +176,33 @@ async function runTest(user) {
     process.stdout.write(`\rreading ${i + 1}/${cases.length}`);
   }
   console.log('\n');
+
+  if (models.length) {
+    // Model comparison: same items, same mode, one model at a time.
+    const mode = modes[0];
+    console.log(`Comparing ${models.length} models (mode ${mode})\n`);
+    for (const model of models) {
+      const results = [];
+      for (const [i, c] of cases.entries()) {
+        let r;
+        try {
+          r = await sortOnce(c.item, c.text, categories, mode, describeUser(user), model);
+        } catch (err) {
+          r = { autoId: null, guessId: null, needsReview: true, ms: 0, cost: 0, said: `error: ${err.message}` };
+        }
+        results.push({ ...r, expectedId: c.expected._id, case: c });
+        process.stdout.write(`\r${model.slice(0, 40).padEnd(40)} ${i + 1}/${cases.length}`);
+      }
+      const s = score(results);
+      const costPerItem = results.reduce((n, r) => n + (r.cost || 0), 0) / Math.max(1, results.length);
+      await EvalRun.create({ userId: user._id, model, mode, cases: cases.length, ...s, costPerItem });
+      console.log(
+        `\r${model.slice(0, 40).padEnd(40)} accuracy ${pct(s.accuracy).padStart(6)} | best guess ${pct(s.guessAccuracy).padStart(6)} | asks ${pct(s.needsReviewRate).padStart(6)} | ${(s.medianMs / 1000).toFixed(1)}s | ${(costPerItem * 1000).toFixed(3)} per 1000`,
+      );
+    }
+    console.log('\nSaved. See Insights → Model comparison.');
+    return;
+  }
 
   const summary = {};
   for (const mode of modes) {

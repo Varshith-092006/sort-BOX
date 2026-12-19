@@ -9,6 +9,12 @@ import { seedPacks } from '../../services/categories.js';
 import { deleteUploads } from '../../lib/files.js';
 import { HttpError } from '../middleware/errors.js';
 import { clearSessionCookie } from '../middleware/auth.js';
+import { upload } from '../upload.js';
+import { RESUME_MAX, saveResume } from '../../services/resumeMatch.js';
+import { insights } from '../../services/insights.js';
+import { newLinkCode } from './whatsapp.js';
+import { whatsappEnabled } from '../../lib/whatsapp.js';
+import { config } from '../../config.js';
 
 const router = Router();
 
@@ -42,6 +48,32 @@ router.get('/sorting-stats', async (req, res) => {
 });
 
 // Profiles ("Who are you?") and packs for onboarding, with a live preview of the categories.
+// Save from WhatsApp: a short-lived code the user sends as "LINK 123456".
+router.get('/whatsapp', async (req, res) => {
+  const user = await currentUser(req);
+  res.json({ enabled: whatsappEnabled(), number: config.whatsappNumber || null, linked: user.toPublic().whatsapp });
+});
+
+router.post('/whatsapp/link-code', async (req, res) => {
+  if (!whatsappEnabled()) throw new HttpError(503, 'Save from WhatsApp is not set up on this server yet');
+  const user = await currentUser(req);
+  const code = newLinkCode();
+  user.set('whatsapp.linkCode', code);
+  user.set('whatsapp.linkCodeAt', new Date());
+  await user.save();
+  res.json({ code, number: config.whatsappNumber || null, expiresInMinutes: 30 });
+});
+
+router.delete('/whatsapp', async (req, res) => {
+  await User.updateOne({ _id: req.userId }, { $unset: { whatsapp: 1 } });
+  res.json({ user: (await currentUser(req)).toPublic() });
+});
+
+// Insights page: accuracy by week, AI cost and speed, model comparison.
+router.get('/insights', async (req, res) => {
+  res.json(await insights(req.userId));
+});
+
 router.get('/packs', (_req, res) => {
   res.json({
     profiles: Object.entries(PROFILES).map(([id, p]) => ({
@@ -74,6 +106,7 @@ const patchSchema = z.object({
       theme: z.enum(['system', 'light', 'dark']).optional(),
       remindDaysBefore: z.array(z.number().int().min(0).max(30)).max(5).optional(),
       emailReminders: z.boolean().optional(),
+      weeklyDigest: z.boolean().optional(),
       pushReminders: z.boolean().optional(),
     })
     .optional(),
@@ -101,6 +134,21 @@ router.patch('/', async (req, res) => {
     await seedPacks(user._id, packs); // adds new packs' categories; never deletes
   }
   await user.save();
+  res.json({ user: user.toPublic() });
+});
+
+// Resume (PDF or pasted text), used only for "How well do I match?" on saved jobs.
+router.put('/resume', upload.single('file'), async (req, res) => {
+  const text = req.file ? '' : z.string().max(RESUME_MAX * 2).parse(req.body?.text || '');
+  const user = await saveResume(req.userId, { file: req.file, text });
+  res.json({ user: user.toPublic() });
+});
+
+router.delete('/resume', async (req, res) => {
+  const user = await currentUser(req);
+  user.resume = undefined;
+  await user.save();
+  await Item.updateMany({ userId: user._id, 'match.at': { $exists: true } }, { $unset: { match: 1 } }, { timestamps: false });
   res.json({ user: user.toPublic() });
 });
 

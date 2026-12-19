@@ -17,12 +17,14 @@ async function tryModel(model, userPrompt) {
     { role: 'user', content: userPrompt },
   ];
   let tokens = 0;
+  let cost = 0;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const reply = await chatJson({ model, messages });
     tokens += reply.tokens;
+    cost += reply.cost;
     try {
       const parsed = classificationSchema.parse(parseModelJson(reply.content));
-      return { ...parsed, model: reply.model, tokens };
+      return { ...parsed, model: reply.model, tokens, cost };
     } catch (err) {
       const message = err.issues ? JSON.stringify(err.issues.slice(0, 5)) : err.message;
       messages.push({ role: 'assistant', content: reply.content });
@@ -37,9 +39,12 @@ async function tryModel(model, userPrompt) {
 
 export async function classify(input) {
   if (!aiEnabled()) {
-    return { ...heuristicClassify(input), model: 'offline-keywords', tokens: 0 };
+    return { ...heuristicClassify(input), model: 'offline-keywords', tokens: 0, cost: 0 };
   }
   const userPrompt = buildUserPrompt(input);
-  const result = (await tryModel(config.aiModel, userPrompt)) || (await tryModel(config.aiFallbackModel, userPrompt));
+  // input.model: try one model only (the accuracy script compares models this way).
+  const result = input.model
+    ? await tryModel(input.model, userPrompt)
+    : (await tryModel(config.aiModel, userPrompt)) || (await tryModel(config.aiFallbackModel, userPrompt));
   return result; // null means "could not get a valid answer"
 }

@@ -30,6 +30,7 @@ export function serializeItem(item, category = null) {
     content: {
       ...(o.content || {}),
       thumbFile: undefined,
+      text: undefined,
       thumbnailUrl: o.content?.thumbFile ? `/api/v1/items/${o._id}/thumb` : o.content?.thumbnailUrl || '',
     },
     ai: {
@@ -53,6 +54,13 @@ export function serializeItem(item, category = null) {
     pipelineError: o.pipelineError || null,
     pinned: !!o.pinned,
     checkedAt: o.checkedAt || null,
+    similarTo: o.similarTo?.itemId
+      ? { id: String(o.similarTo.itemId), title: o.similarTo.title || '', score: o.similarTo.score }
+      : null,
+    application: o.application?.stage ? { stage: o.application.stage, updatedAt: o.application.updatedAt } : null,
+    match: o.match?.at ? o.match : null,
+    media: o.media?.title ? o.media : null,
+    openedAt: o.openedAt || null,
     createdAt: o.createdAt,
     updatedAt: o.updatedAt,
   };

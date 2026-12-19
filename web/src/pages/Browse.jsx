@@ -1,7 +1,7 @@
 // Mobile "Browse" tab: the sidebar as a list of areas you can expand.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Inbox, Layers } from 'lucide-react';
+import { ChevronDown, ChevronRight, Inbox, Layers, CalendarClock, Popcorn, Briefcase, BarChart3 } from 'lucide-react';
 import { useCategories } from '../features/hooks.js';
 import { AREAS } from '../lib/constants.js';
 
@@ -28,6 +28,18 @@ export function Browse() {
             <Inbox size={16} /> Needs review <span className="count">{data.needsReview}</span>
           </Link>
         )}
+        <Link to="/upcoming" className="nav-link">
+          <CalendarClock size={16} /> Upcoming
+        </Link>
+        <Link to="/watchlist" className="nav-link">
+          <Popcorn size={16} /> Watchlist
+        </Link>
+        <Link to="/applications" className="nav-link">
+          <Briefcase size={16} /> Applications
+        </Link>
+        <Link to="/insights" className="nav-link">
+          <BarChart3 size={16} /> Insights
+        </Link>
         <Link to="/all" className="nav-link">
           <Layers size={16} /> All items
         </Link>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { Item, STATUSES, TYPES, PIPELINE } from '../../models/Item.js';
+import { APPLICATION_STAGES, Item, STATUSES, TYPES, PIPELINE } from '../../models/Item.js';
 import { Category, AREAS } from '../../models/Category.js';
 import { recordCorrection } from '../../ai/corrections.js';
 import { SOURCES } from '../../lib/detectSource.js';
@@ -12,6 +12,8 @@ import { createCategory, refreshCounts } from '../../services/categories.js';
 import { deleteUploads, sendStoredFile, sendUpload } from '../../lib/files.js';
 import { upload, storeUpload } from '../upload.js';
 import { HttpError } from '../middleware/errors.js';
+import { whereToWatch } from '../../services/watch.js';
+import { matchResume } from '../../services/resumeMatch.js';
 
 const router = Router();
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
@@ -224,6 +226,10 @@ const patchSchema = z.object({
   dismissHint: z.boolean().optional(),
   // "Right category? Yes" (true) - or undo it (false)
   checked: z.boolean().optional(),
+  // "You saved this before" -> "Keep both": hide the warning.
+  notDuplicate: z.literal(true).optional(),
+  // Application tracker: Saved -> Applied -> Interview -> Offer / Rejected
+  stage: z.enum(APPLICATION_STAGES).optional(),
 });
 
 router.patch('/:id', async (req, res) => {
@@ -247,6 +253,17 @@ router.patch('/:id', async (req, res) => {
   if (body.pinned !== undefined) item.pinned = body.pinned;
   if (body.title) item.content.title = body.title;
   if (body.dismissHint) item.categoryHintName = null;
+  if (body.notDuplicate) item.similarTo = undefined;
+  if (body.stage) {
+    item.application = { stage: body.stage, updatedAt: new Date() };
+    // Keep the simple status in step, so lists and filters agree with the board.
+    if (['applied', 'interview', 'offer'].includes(body.stage)) item.status = 'applied';
+    else if (body.stage === 'saved' && item.status === 'applied') item.status = 'to_watch';
+  }
+  // The "Applied" button elsewhere moves the card on the board too.
+  if (!body.stage && body.status === 'applied' && (!item.application?.stage || item.application.stage === 'saved')) {
+    item.application = { stage: 'applied', updatedAt: new Date() };
+  }
   if (body.checked !== undefined && !body.categoryId && !body.newCategory) {
     if (body.checked && !item.categoryId) throw new HttpError(400, 'This item has no category yet');
     item.checkedAt = body.checked ? new Date() : null;
@@ -259,6 +276,30 @@ router.patch('/:id', async (req, res) => {
   const fresh = await loadItem(req.userId, item._id);
   publishItemEvent({ userId: req.userId, type: 'item.updated', itemId: String(item._id), item: serializeItem(fresh) });
   res.json({ item: serializeItem(fresh) });
+});
+
+// The detail view was opened: used for "you forgot these" (saved but never opened).
+router.post('/:id/opened', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Item not found');
+  const r = await Item.updateOne({ _id: req.params.id, userId: req.userId }, { $set: { openedAt: new Date() } }, { timestamps: false });
+  if (!r.matchedCount) throw new HttpError(404, 'Item not found');
+  res.json({ ok: true });
+});
+
+// Which OTT apps stream this film/show in India (cached for a week).
+router.post('/:id/where-to-watch', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Item not found');
+  const { item, notOne } = await whereToWatch(req.userId, req.params.id);
+  await item.populate(POPULATE);
+  res.json({ item: serializeItem(item), notOne: !!notOne });
+});
+
+// How well the user's resume fits this job/internship/hackathon (cached on the item).
+router.post('/:id/match', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Item not found');
+  const item = await matchResume(req.userId, req.params.id);
+  await item.populate(POPULATE);
+  res.json({ item: serializeItem(item) });
 });
 
 router.post('/:id/retry', async (req, res) => {

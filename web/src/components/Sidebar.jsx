@@ -2,7 +2,7 @@
 // Drag a card onto a category to move it there.
 import { useState } from 'react';
 import { NavLink, Link } from 'react-router-dom';
-import { CalendarClock, FolderCog, Home, Inbox, Layers } from 'lucide-react';
+import { CalendarClock, FolderCog, Home, Inbox, Layers, MessageCircleQuestion, Popcorn, Briefcase } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCategories } from '../features/hooks.js';
 import { AREAS } from '../lib/constants.js';
@@ -62,8 +62,17 @@ export function Sidebar() {
           <Inbox size={16} /> Needs review <span className="count" style={{ color: 'inherit' }}>{needsReview}</span>
         </NavLink>
       )}
+      <NavLink to="/ask" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+        <MessageCircleQuestion size={16} /> Ask Sortbox
+      </NavLink>
       <NavLink to="/upcoming" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
         <CalendarClock size={16} /> Upcoming
+      </NavLink>
+      <NavLink to="/watchlist" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+        <Popcorn size={16} /> Watchlist
+      </NavLink>
+      <NavLink to="/applications" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+        <Briefcase size={16} /> Applications
       </NavLink>
       <NavLink to="/all" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
         <Layers size={16} /> All items

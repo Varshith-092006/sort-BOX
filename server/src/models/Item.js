@@ -7,6 +7,7 @@ export const TYPES = [
 ];
 export const JOB_TYPES = ['job_opening', 'internship', 'hackathon'];
 export const STATUSES = ['to_watch', 'done', 'applied', 'archived'];
+export const APPLICATION_STAGES = ['saved', 'applied', 'interview', 'offer', 'rejected'];
 export const PIPELINE = ['queued', 'extracting', 'classifying', 'ready', 'needs_review', 'failed'];
 
 const { ObjectId } = mongoose.Schema.Types;
@@ -31,6 +32,8 @@ const itemSchema = new mongoose.Schema(
       thumbnailUrl: String, // the original picture link (may expire, e.g. Instagram)
       thumbFile: String, // our stored copy in MongoDB (GridFS), shown instead of the link
       textPreview: String, // first 500 chars, for the detail view
+      // The full text we read (up to 12,000 chars). For Ask Sortbox and shopping lists.
+      text: { type: String, select: false },
     },
     ai: {
       summary: String,
@@ -42,6 +45,8 @@ const itemSchema = new mongoose.Schema(
       reason: String, // "Why here?" line
       model: String,
       tokens: Number,
+      cost: Number, // US dollars, as reported by OpenRouter
+      ms: Number, // how long sorting took
       alternatives: [{ type: ObjectId, ref: 'Category' }], // top suggestions for Needs review
     },
     categoryId: { type: ObjectId, ref: 'Category', default: null },
@@ -67,6 +72,36 @@ const itemSchema = new mongoose.Schema(
     // When the user said the category is right, or picked it themselves. Used for the
     // live accuracy number and to trust this item more as an example for new ones.
     checkedAt: { type: Date, default: null },
+    // "You saved this before": the most similar older item, when it means the same thing.
+    similarTo: {
+      itemId: { type: ObjectId, ref: 'Item' },
+      title: String,
+      score: Number,
+    },
+    openedAt: { type: Date, default: null }, // last time the user opened it
+    resurfacedAt: { type: Date, default: null }, // last time it was in a "you forgot these" email
+    // Application tracker for jobs and internships.
+    application: {
+      stage: { type: String, enum: APPLICATION_STAGES },
+      updatedAt: Date,
+    },
+    // Resume match for jobs and internships (worked out on request).
+    match: {
+      score: Number, // 0-100
+      have: [String],
+      missing: [String],
+      tip: String,
+      at: Date,
+    },
+    // Movies and shows: the title and where to watch it.
+    media: {
+      title: String,
+      kind: { type: String, enum: ['movie', 'show', null] },
+      year: Number,
+      providers: [{ _id: false, name: String, logo: String }],
+      link: String,
+      checkedAt: Date,
+    },
   },
   { timestamps: true },
 );

@@ -6,6 +6,8 @@ import { LayoutGrid, List } from 'lucide-react';
 import { useCategories, useItems } from '../features/hooks.js';
 import { AREA_LABEL, SOURCES, SOURCE_FILTERS, STATUSES, TYPES } from '../lib/constants.js';
 import { ItemList } from '../components/ItemList.jsx';
+import { ShareCategoryButton } from '../components/ShareCategoryDialog.jsx';
+import { ShoppingListButton, isRecipe } from '../components/ShoppingListDialog.jsx';
 
 export function Filters({ params, setParam }) {
   const source = params.get('source') || '';
@@ -91,6 +93,8 @@ export function ListPage({ mode }) {
           {title}
           {category?.isNew && <span className="new-badge" style={{ marginLeft: 8, fontSize: 11, verticalAlign: 'middle' }}>New</span>}
         </h1>
+        <ShoppingListButton recipes={items.filter(isRecipe)} />
+        {mode === 'category' && <ShareCategoryButton category={category} />}
         <select className="select" style={{ width: 'auto' }} value={filters.sort} onChange={(e) => setParam('sort', e.target.value === 'newest' ? '' : e.target.value)} aria-label="Sort">
           <option value="newest">Newest</option>
           <option value="oldest">Oldest</option>

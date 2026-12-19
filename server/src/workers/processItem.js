@@ -17,6 +17,7 @@ import { trimForAi, nameKey } from '../lib/text.js';
 import { findDeadline } from '../lib/dates.js';
 import { storeThumbnail } from '../lib/thumbnails.js';
 import { createCategory, refreshCounts } from '../services/categories.js';
+import { findSimilarSaved } from '../services/duplicates.js';
 import { notifyItem } from '../services/items.js';
 
 async function setPipeline(item, pipeline, extra = {}) {
@@ -136,6 +137,7 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
     thumbnailUrl: content.thumbnailUrl || '',
     thumbFile: oldThumb,
     textPreview: (content.text || '').slice(0, 500),
+    text: (content.text || '').slice(0, 12_000),
   };
   // Keep our own copy of the thumbnail: links from Instagram and others expire.
   if (item.content.thumbnailUrl) await storeThumbnail(item, item.content.thumbnailUrl);
@@ -150,6 +152,7 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
   ]);
 
   let result;
+  const sortStarted = Date.now();
   try {
     result = await classify({
       categories,
@@ -242,6 +245,8 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
       : result.reason || null,
     model: result.model,
     tokens: result.tokens,
+    cost: result.cost || 0,
+    ms: Date.now() - sortStarted,
     alternatives,
   };
   item.categoryId = categoryId;
@@ -275,6 +280,12 @@ export async function processItem(itemId, { isLastAttempt = true } = {}) {
   } catch (err) {
     console.warn('[worker] embedding failed:', err.message);
   }
+
+  // "You saved this before": same meaning as an older item, from any link.
+  item.similarTo = (await findSimilarSaved(item.userId, item._id, item.embedding).catch(() => null)) || undefined;
+
+  // Movies and shows: remember the title, for the watchlist and "where to watch".
+  if (result.media?.title) item.media = { ...result.media, providers: [], checkedAt: null };
 
   // ---- Step 6: save and tell the client ----
   item.pipeline = categoryId ? 'ready' : 'needs_review';

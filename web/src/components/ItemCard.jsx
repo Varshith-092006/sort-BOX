@@ -13,7 +13,7 @@ import { CategoryChip, DeadlineChip, EventChip } from './CategoryChip.jsx';
 // if they are dead (e.g. an expired Instagram link) retrying won't help.
 const IMAGE_RETRIES = 3;
 
-function Thumb({ item, eager }) {
+export function Thumb({ item, eager }) {
   const base = itemImage(item);
   const ownImage = base?.startsWith('/');
   const [attempt, setAttempt] = useState(0);

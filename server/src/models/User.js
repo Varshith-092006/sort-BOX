@@ -25,8 +25,23 @@ const userSchema = new mongoose.Schema(
       remindDaysBefore: { type: [Number], default: [3, 1] },
       emailReminders: { type: Boolean, default: true },
       pushReminders: { type: Boolean, default: false },
+      weeklyDigest: { type: Boolean, default: true },
     },
     pushSubscriptions: { type: [Object], default: [] },
+    // Resume text for the job match score (the file itself is not kept).
+    resume: {
+      text: { type: String, select: false },
+      fileName: String,
+      updatedAt: Date,
+    },
+    // Save from WhatsApp: the linked phone number, and the code used to link it.
+    whatsapp: {
+      phone: { type: String, default: undefined },
+      linkCode: String,
+      linkCodeAt: Date,
+      linkedAt: Date,
+    },
+    lastDigestAt: { type: Date, default: null }, // last weekly "you forgot these" email
   },
   { timestamps: true },
 );
@@ -45,8 +60,12 @@ userSchema.methods.toPublic = function toPublic() {
     hasPassword: !!this.passwordHash,
     hasGoogle: !!this.googleId,
     settings: this.settings,
+    resume: this.resume?.fileName ? { fileName: this.resume.fileName, updatedAt: this.resume.updatedAt } : null,
+    whatsapp: this.whatsapp?.phone ? { phone: this.whatsapp.phone.replace(/\d(?=\d{4})/g, '•'), linkedAt: this.whatsapp.linkedAt } : null,
     createdAt: this.createdAt,
   };
 };
+
+userSchema.index({ 'whatsapp.phone': 1 }, { unique: true, sparse: true });
 
 export const User = mongoose.model('User', userSchema);

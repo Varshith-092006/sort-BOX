@@ -54,6 +54,18 @@ export const classificationSchema = z.object({
     .optional(),
   confidence: z.number().min(0).max(1),
   reason: z.string().max(200).nullable().optional(),
+  // One specific movie or show. Never makes the reply invalid.
+  media: z
+    .preprocess((v) => {
+      if (!v || typeof v !== 'object' || typeof v.title !== 'string' || !v.title.trim()) return null;
+      const year = Number(v.year);
+      return {
+        title: v.title.trim().slice(0, 100),
+        kind: v.kind === 'show' ? 'show' : 'movie',
+        year: Number.isInteger(year) && year > 1880 && year < 2100 ? year : null,
+      };
+    }, z.object({ title: z.string(), kind: z.string(), year: z.number().nullable() }).nullable())
+    .optional(),
   // What the item is about (asked first so the category follows the topic, not the format).
   topic: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : null), z.string().nullable()).optional(),
   // Something the user attends at a set date (interview, session, test, webinar). Never makes the reply invalid.

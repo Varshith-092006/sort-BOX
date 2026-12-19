@@ -1,6 +1,7 @@
 // "Save something": paste a link or any text, optional note, or upload a screenshot / PDF.
 import { useEffect, useRef, useState } from 'react';
 import { FileText, Image, X } from 'lucide-react';
+import { VoiceButton } from './VoiceButton.jsx';
 
 const PICKABLE_SOURCES = [
   ['', 'Detect automatically'],
@@ -12,6 +13,7 @@ const PICKABLE_SOURCES = [
 
 export function SaveDialog({ initialText = '', onSave, onClose }) {
   const [text, setText] = useState(initialText);
+  const [voiceError, setVoiceError] = useState('');
   const [note, setNote] = useState('');
   const [source, setSource] = useState('');
   const [file, setFile] = useState(null);
@@ -118,13 +120,14 @@ export function SaveDialog({ initialText = '', onSave, onClose }) {
           </label>
         )}
 
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn" onClick={() => pickFile('image')}>
             <Image size={15} /> Screenshot
           </button>
           <button type="button" className="btn" onClick={() => pickFile('pdf')}>
             <FileText size={15} /> PDF
           </button>
+          {!file && <VoiceButton base={text} onText={setText} onError={setVoiceError} />}
           <input
             ref={fileRef}
             type="file"
@@ -137,6 +140,7 @@ export function SaveDialog({ initialText = '', onSave, onClose }) {
             }}
           />
         </div>
+        {voiceError && <p className="error-text">{voiceError}</p>}
         <div className={`drop-zone desktop-only${over ? ' over' : ''}`}>or drop a file here</div>
 
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!canSave}>
