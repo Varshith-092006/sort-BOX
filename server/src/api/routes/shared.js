@@ -10,6 +10,29 @@ import { sendStoredFile, sendUpload } from '../../lib/files.js';
 import { HttpError } from '../middleware/errors.js';
 
 const router = Router();
+
+/** What a public page may show about an item: never notes, email text or other private fields. */
+export function publicItem(i, base) {
+  return {
+    id: String(i._id),
+    title: i.content?.title || i.ai?.summary || 'Saved item',
+    summary: i.ai?.summary || '',
+    tags: i.ai?.tags || [],
+    type: i.ai?.type || null,
+    source: i.source,
+    // Emails are private by nature: share the summary, not the link or text.
+    url: i.input?.kind === 'url' ? i.input.url : null,
+    picture: i.content?.thumbFile
+      ? `${base}/thumb/${i._id}`
+      : i.input?.fileMime?.startsWith('image/')
+        ? `${base}/file/${i._id}`
+        : i.content?.thumbnailUrl || null,
+    deadline: i.job?.deadline || null,
+    event: i.event?.at ? { title: i.event.title, at: i.event.at, hasTime: !!i.event.hasTime } : null,
+    createdAt: i.createdAt,
+  };
+}
+
 const TOKEN = /^[A-Za-z0-9_-]{10,40}$/;
 
 async function sharedCategory(token) {
@@ -35,24 +58,7 @@ router.get('/:token', async (req, res) => {
     category: { name: c.name, area: c.area },
     // First name only.
     sharedBy: (owner?.name || '').split(' ')[0] || 'Someone',
-    items: items.map((i) => ({
-      id: String(i._id),
-      title: i.content?.title || i.ai?.summary || 'Saved item',
-      summary: i.ai?.summary || '',
-      tags: i.ai?.tags || [],
-      type: i.ai?.type || null,
-      source: i.source,
-      // Emails are private by nature: share the summary, not the link or text.
-      url: i.input?.kind === 'url' ? i.input.url : null,
-      picture: i.content?.thumbFile
-        ? `${base}/thumb/${i._id}`
-        : i.input?.fileMime?.startsWith('image/')
-          ? `${base}/file/${i._id}`
-          : i.content?.thumbnailUrl || null,
-      deadline: i.job?.deadline || null,
-      event: i.event?.at ? { title: i.event.title, at: i.event.at, hasTime: !!i.event.hasTime } : null,
-      createdAt: i.createdAt,
-    })),
+    items: items.map((i) => publicItem(i, base)),
   });
 });
 

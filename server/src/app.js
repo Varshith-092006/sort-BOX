@@ -18,6 +18,8 @@ import askRoutes from './api/routes/ask.js';
 import sharedRoutes from './api/routes/shared.js';
 import toolRoutes from './api/routes/tools.js';
 import whatsappRoutes from './api/routes/whatsapp.js';
+import publicRoutes from './api/routes/public.js';
+import folderRoutes from './api/routes/folders.js';
 
 export function createApp() {
   const app = express();
@@ -57,6 +59,7 @@ export function createApp() {
   api.use('/inbound/whatsapp', whatsappRoutes); // Meta webhook (reads its own raw body)
   api.use('/inbound', inboundRoutes);
   api.use('/shared', sharedRoutes); // public, read-only shared categories
+  api.use('/public', publicRoutes); // public picks pages and calendar feeds (turned on by the user)
   api.use('/', miscRoutes); // share-target, upcoming, stats, export (auth checked inside)
   api.use('/me', requireAuth, meRoutes);
   api.use('/items', requireAuth, itemRoutes);
@@ -64,6 +67,7 @@ export function createApp() {
   api.use('/search', requireAuth, searchRoutes);
   api.use('/ask', requireAuth, askRoutes);
   api.use('/tools', requireAuth, toolRoutes);
+  api.use('/folders', requireAuth, folderRoutes);
   api.use(notFound);
 
   app.use('/api/v1', api);

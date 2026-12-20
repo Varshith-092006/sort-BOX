@@ -93,6 +93,22 @@ const itemSchema = new mongoose.Schema(
       tip: String,
       at: Date,
     },
+    // "Explain simply": a 3-line version and a plain-language version (made on request).
+    explain: {
+      short: String,
+      simple: String,
+      at: Date,
+    },
+    // Key points of a video, reel or long post. For YouTube each point has the second it starts at.
+    keyPoints: {
+      tldr: String,
+      points: [{ _id: false, at: Number, text: String }],
+      timed: Boolean,
+      at: Date,
+    },
+    // On the user's public "Sortbox picks" page.
+    picked: { type: Boolean, default: false },
+    pickedAt: Date,
     // Movies and shows: the title and where to watch it.
     media: {
       title: String,
@@ -110,6 +126,7 @@ itemSchema.index({ userId: 1, createdAt: -1, _id: -1 });
 itemSchema.index({ userId: 1, categoryId: 1, createdAt: -1 });
 itemSchema.index({ userId: 1, 'input.canonicalUrl': 1 });
 itemSchema.index({ userId: 1, 'job.deadline': 1 });
+itemSchema.index({ userId: 1, picked: 1, pickedAt: -1 });
 itemSchema.index(
   { 'content.title': 'text', 'ai.summary': 'text', 'ai.tags': 'text', 'input.userNote': 'text', 'input.text': 'text' },
   { weights: { 'content.title': 5, 'ai.tags': 4, 'ai.summary': 3, 'input.userNote': 3, 'input.text': 1 }, name: 'item_text' },

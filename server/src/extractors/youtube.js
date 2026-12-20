@@ -12,6 +12,42 @@ export function youtubeId(url) {
   }
 }
 
+/**
+ * The transcript with start times, in English when the video has English captions
+ * (otherwise the first language it has).
+ * @returns {Promise<{ at: number, text: string }[]>} at = seconds from the start
+ */
+export async function timedTranscript(videoId) {
+  let lines = null;
+  for (const opts of [{ lang: 'en' }, undefined]) {
+    try {
+      lines = await fetchTranscript(videoId, opts);
+      if (lines?.length) break;
+    } catch {
+      lines = null;
+    }
+  }
+  if (!lines?.length) return [];
+  // Depending on the caption format, times come in milliseconds or seconds.
+  const durations = lines.map((l) => Number(l.duration) || 0).sort((a, b) => a - b);
+  const inMs = durations[Math.floor(durations.length / 2)] > 100;
+  return lines
+    .map((l) => ({
+      at: Math.max(0, Math.round((Number(l.offset) || 0) / (inMs ? 1000 : 1))),
+      text: decodeEntities(String(l.text || '')).replace(/\s+/g, ' ').trim(),
+    }))
+    .filter((l) => l.text);
+}
+
+function decodeEntities(text) {
+  return text
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
+
 export async function extractYoutube(url) {
   const id = youtubeId(url);
   const out = { title: '', text: '', author: '', thumbnailUrl: '', publishedAt: null, extra: { videoId: id } };
@@ -44,13 +80,9 @@ export async function extractYoutube(url) {
   }
 
   if (id) {
-    try {
-      const lines = await fetchTranscript(id);
-      const transcript = lines.map((l) => l.text).join(' ').replace(/&amp;#39;/g, "'").replace(/&amp;/g, '&');
-      if (transcript) parts.push('Transcript: ' + transcript);
-    } catch {
-      /* many videos have no transcript; that is fine */
-    }
+    // Many videos have no transcript; that is fine.
+    const transcript = (await timedTranscript(id)).map((l) => l.text).join(' ');
+    if (transcript) parts.push('Transcript: ' + transcript);
   }
 
   out.text = parts.filter(Boolean).join('\n\n');

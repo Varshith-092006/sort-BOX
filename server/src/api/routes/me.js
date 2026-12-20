@@ -15,6 +15,9 @@ import { insights } from '../../services/insights.js';
 import { newLinkCode } from './whatsapp.js';
 import { whatsappEnabled } from '../../lib/whatsapp.js';
 import { config } from '../../config.js';
+import crypto from 'node:crypto';
+import { HANDLE } from './public.js';
+import { SmartFolder } from '../../models/misc.js';
 
 const router = Router();
 
@@ -67,6 +70,51 @@ router.post('/whatsapp/link-code', async (req, res) => {
 router.delete('/whatsapp', async (req, res) => {
   await User.updateOne({ _id: req.userId }, { $unset: { whatsapp: 1 } });
   res.json({ user: (await currentUser(req)).toPublic() });
+});
+
+// ---------- Calendar feed ----------
+// The link has a secret in it; "New link" makes a new secret and the old link stops working.
+
+const calendarUrl = (token) => `${config.appUrl.replace(/\/$/, '')}/api/v1/public/calendar/${token}.ics`;
+
+router.get('/calendar', async (req, res) => {
+  const user = await User.findById(req.userId).select('calendarToken');
+  res.json({ url: user?.calendarToken ? calendarUrl(user.calendarToken) : null });
+});
+
+router.post('/calendar', async (req, res) => {
+  const token = crypto.randomBytes(18).toString('base64url');
+  await User.updateOne({ _id: req.userId }, { $set: { calendarToken: token } });
+  res.json({ url: calendarUrl(token) });
+});
+
+router.delete('/calendar', async (req, res) => {
+  await User.updateOne({ _id: req.userId }, { $unset: { calendarToken: 1 } });
+  res.json({ url: null });
+});
+
+// ---------- Public "Sortbox picks" page ----------
+
+const RESERVED = new Set(['admin', 'api', 'app', 'sortbox', 'support', 'help', 'login', 'signup', 'settings', 'about', 'www', 'mail', 'root', 'null', 'undefined']);
+const pageSchema = z.object({
+  handle: z.string().trim().toLowerCase().regex(HANDLE, 'Use 3-30 letters, numbers, - or _ (start with a letter or number)'),
+  enabled: z.boolean(),
+  bio: z.string().trim().max(200).optional(),
+});
+
+router.put('/public-page', async (req, res) => {
+  const body = pageSchema.parse(req.body);
+  if (RESERVED.has(body.handle)) throw new HttpError(400, 'That name is reserved. Try another one.');
+  const taken = await User.exists({ 'publicPage.handle': body.handle, _id: { $ne: req.userId } });
+  if (taken) throw new HttpError(409, 'Someone already has that name. Try another one.');
+  const user = await currentUser(req);
+  user.publicPage = { handle: body.handle, enabled: body.enabled, bio: body.bio ?? user.publicPage?.bio ?? '' };
+  await user.save();
+  res.json({ user: user.toPublic(), picks: await Item.countDocuments({ userId: req.userId, picked: true }) });
+});
+
+router.get('/public-page', async (req, res) => {
+  res.json({ picks: await Item.countDocuments({ userId: req.userId, picked: true }) });
 });
 
 // Insights page: accuracy by week, AI cost and speed, model comparison.
@@ -166,6 +214,7 @@ router.delete('/', async (req, res) => {
     Category.deleteMany({ userId: req.userId }),
     Correction.deleteMany({ userId: req.userId }),
     ReminderSent.deleteMany({ userId: req.userId }),
+    SmartFolder.deleteMany({ userId: req.userId }),
     User.deleteOne({ _id: req.userId }),
   ]);
   clearSessionCookie(res);

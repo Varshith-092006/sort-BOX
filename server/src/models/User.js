@@ -42,6 +42,14 @@ const userSchema = new mongoose.Schema(
       linkedAt: Date,
     },
     lastDigestAt: { type: Date, default: null }, // last weekly "you forgot these" email
+    // Public "Sortbox picks" page at /u/<handle>.
+    publicPage: {
+      handle: { type: String, default: undefined, lowercase: true, trim: true },
+      enabled: { type: Boolean, default: false },
+      bio: { type: String, default: '' },
+    },
+    // Secret part of the calendar feed link (deadlines and events as .ics).
+    calendarToken: { type: String, default: undefined },
   },
   { timestamps: true },
 );
@@ -62,10 +70,14 @@ userSchema.methods.toPublic = function toPublic() {
     settings: this.settings,
     resume: this.resume?.fileName ? { fileName: this.resume.fileName, updatedAt: this.resume.updatedAt } : null,
     whatsapp: this.whatsapp?.phone ? { phone: this.whatsapp.phone.replace(/\d(?=\d{4})/g, '•'), linkedAt: this.whatsapp.linkedAt } : null,
+    publicPage: this.publicPage?.handle ? { handle: this.publicPage.handle, enabled: !!this.publicPage.enabled, bio: this.publicPage.bio || '' } : null,
+    hasCalendar: !!this.calendarToken,
     createdAt: this.createdAt,
   };
 };
 
 userSchema.index({ 'whatsapp.phone': 1 }, { unique: true, sparse: true });
+userSchema.index({ 'publicPage.handle': 1 }, { unique: true, sparse: true });
+userSchema.index({ calendarToken: 1 }, { unique: true, sparse: true });
 
 export const User = mongoose.model('User', userSchema);

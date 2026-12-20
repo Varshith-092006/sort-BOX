@@ -18,6 +18,8 @@ import { SharedCategory } from './pages/SharedCategory.jsx';
 import { Watchlist } from './pages/Watchlist.jsx';
 import { Applications } from './pages/Applications.jsx';
 import { Insights } from './pages/Insights.jsx';
+import { FolderPage } from './pages/FolderPage.jsx';
+import { PublicPicks } from './pages/PublicPicks.jsx';
 
 function RequireUser({ children }) {
   const { data: user } = useMe();
@@ -47,6 +49,7 @@ export function App() {
       />
       <Route path="/shared" element={<Shared />} />
       <Route path="/s/:token" element={<SharedCategory />} />
+      <Route path="/u/:handle" element={<PublicPicks />} />
       <Route
         element={
           <RequireUser>
@@ -68,6 +71,7 @@ export function App() {
         <Route path="watchlist" element={<Watchlist />} />
         <Route path="applications" element={<Applications />} />
         <Route path="insights" element={<Insights />} />
+        <Route path="f/:folderId" element={<FolderPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

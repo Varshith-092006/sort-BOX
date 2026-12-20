@@ -2,9 +2,10 @@
 // Drag a card onto a category to move it there.
 import { useState } from 'react';
 import { NavLink, Link } from 'react-router-dom';
-import { CalendarClock, FolderCog, Home, Inbox, Layers, MessageCircleQuestion, Popcorn, Briefcase } from 'lucide-react';
+import { CalendarClock, FolderCog, Home, Inbox, Layers, MessageCircleQuestion, Plus, Popcorn, Briefcase, Sparkles } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCategories } from '../features/hooks.js';
+import { useCategories, useFolders } from '../features/hooks.js';
+import { FolderDialog } from './FolderDialog.jsx';
 import { AREAS } from '../lib/constants.js';
 import { api } from '../lib/api.js';
 import { useToast } from './Toasts.jsx';
@@ -48,6 +49,33 @@ function DropCategory({ category }) {
   );
 }
 
+function SmartFolders() {
+  const { data } = useFolders();
+  const [creating, setCreating] = useState(false);
+  const folders = data?.folders || [];
+  return (
+    <div className="nav-group">
+      <div className="section-label nav-label-row">
+        <span>Smart folders</span>
+        <button className="icon-btn icon-btn-xs" onClick={() => setCreating(true)} aria-label="New smart folder" title="New smart folder">
+          <Plus size={14} />
+        </button>
+      </div>
+      {folders.map((f) => (
+        <NavLink key={f.id} to={`/f/${f.id}`} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+          <Sparkles size={14} /> <span>{f.name}</span>
+        </NavLink>
+      ))}
+      {!folders.length && (
+        <button className="nav-link nav-hint" onClick={() => setCreating(true)}>
+          <Plus size={14} /> Make one, e.g. “Goa trip”
+        </button>
+      )}
+      {creating && <FolderDialog onClose={() => setCreating(false)} />}
+    </div>
+  );
+}
+
 export function Sidebar() {
   const { data } = useCategories();
   const needsReview = data?.needsReview || 0;
@@ -77,6 +105,8 @@ export function Sidebar() {
       <NavLink to="/all" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
         <Layers size={16} /> All items
       </NavLink>
+
+      <SmartFolders />
 
       {(data?.areas || []).map(({ area, categories }) => {
         if (!categories.length) return null;

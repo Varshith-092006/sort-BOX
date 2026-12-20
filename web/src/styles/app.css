@@ -2271,3 +2271,172 @@ input[type='checkbox'] {
 .insight-table th:not(:first-child) {
   text-align: right;
 }
+
+/* ---- Select mode (bulk actions) ---- */
+.list-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -8px;
+}
+.card-check.empty {
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+}
+.item-list.selecting .card {
+  cursor: pointer;
+  user-select: none;
+}
+.bulk-select {
+  width: auto;
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+/* ---- Understand this: key points / explain simply ---- */
+.understand-start {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.understand {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+}
+.understand .seg {
+  justify-self: start;
+  background: var(--bg);
+}
+.understand-loading {
+  font-size: 13px;
+  animation: pulse-text 1.2s ease-in-out infinite;
+}
+@keyframes pulse-text {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .understand-loading {
+    animation: none;
+  }
+}
+.understand-tldr {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.understand-text {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.key-points {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.key-points li::marker {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.key-points li {
+  padding-left: 2px;
+}
+.time-chip {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+.time-chip:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+/* Calendar link next to deadlines and events */
+.cal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.cal-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Starred (on the public picks page) */
+.icon-btn.on {
+  color: var(--text);
+}
+
+/* ---- Smart folders in the sidebar ---- */
+.nav-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.icon-btn-xs {
+  width: 22px;
+  height: 22px;
+}
+.nav-hint {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ---- Public picks page ---- */
+.picks-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.picks-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 22px;
+  font-weight: 700;
+  flex: none;
+}
+.handle-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.handle-input .input {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .handle-input {
+    flex-wrap: wrap;
+  }
+}

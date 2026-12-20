@@ -1,11 +1,13 @@
 // Detail panel: slides in on desktop, full screen on mobile.
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ExternalLink, Pin, PinOff, RotateCw, Trash2, X } from 'lucide-react';
-import { useItem, useUpdateItem } from '../features/hooks.js';
+import { CalendarPlus, Check, ChevronLeft, ExternalLink, Pin, PinOff, RotateCw, Star, Trash2, X } from 'lucide-react';
+import { useItem, useMe, useUpdateItem } from '../features/hooks.js';
 import { api } from '../lib/api.js';
 import { ShoppingListButton, isRecipe } from './ShoppingListDialog.jsx';
 import { WhereToWatch } from '../pages/Watchlist.jsx';
 import { ResumeMatch } from './ResumeMatch.jsx';
+import { Understand } from './Understand.jsx';
+import { deadlineCalendarLink, eventCalendarLink } from '../lib/calendar.js';
 import { STAGES } from '../pages/Applications.jsx';
 import { SOURCES, STATUSES, TYPES, JOB_TYPES, areaShort } from '../lib/constants.js';
 import { isoDate, timeAgo } from '../lib/format.js';
@@ -50,6 +52,7 @@ export function ItemDetail({ id }) {
   const update = useUpdateItem();
   const confirm = useConfirm();
   const item = data?.item;
+  const { data: me } = useMe();
 
   useEffect(() => {
     if (error) ui.selectItem(null);
@@ -87,6 +90,24 @@ export function ItemDetail({ id }) {
         <span className="meta" style={{ flex: 1 }}>
           {sorting ? 'Sorting…' : `Saved ${timeAgo(item.createdAt)} ago`}
         </span>
+        <button
+          className={`icon-btn${item.picked ? ' on' : ''}`}
+          onClick={() =>
+            patch(
+              { picked: !item.picked },
+              item.picked
+                ? 'Removed from your picks'
+                : me?.publicPage?.enabled
+                  ? 'Added to your public picks page'
+                  : 'Added to your picks. Turn on your public page in Settings to share them.',
+            )
+          }
+          aria-label={item.picked ? 'Remove from my picks' : 'Add to my picks'}
+          aria-pressed={item.picked}
+          title={item.picked ? 'Remove from my picks' : 'Add to my picks (your public page)'}
+        >
+          <Star size={16} fill={item.picked ? 'currentColor' : 'none'} />
+        </button>
         <button className="icon-btn" onClick={() => patch({ pinned: !item.pinned })} aria-label={item.pinned ? 'Unpin' : 'Pin'} title={item.pinned ? 'Unpin' : 'Pin'}>
           {item.pinned ? <PinOff size={16} /> : <Pin size={16} />}
         </button>
@@ -172,6 +193,8 @@ export function ItemDetail({ id }) {
             </div>
           </div>
         )}
+
+        {item.pipeline === 'ready' && <Understand item={item} key={item.id} />}
 
         {isJob && item.pipeline === 'ready' && <ResumeMatch item={item} />}
 
@@ -273,7 +296,12 @@ export function ItemDetail({ id }) {
                     ...(item.event.hasTime ? { hour: 'numeric', minute: '2-digit' } : {}),
                   })}
                 </span>
-                <EventChip event={item.event} />
+                <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <EventChip event={item.event} />
+                  <a className="cal-link" href={eventCalendarLink(item)} target="_blank" rel="noopener noreferrer">
+                    <CalendarPlus size={13} /> Add to Google Calendar
+                  </a>
+                </span>
               </span>
             </div>
           )}
@@ -313,6 +341,11 @@ export function ItemDetail({ id }) {
                     aria-label="Deadline"
                   />
                   <DeadlineChip deadline={item.job?.deadline} />
+                  {item.job?.deadline && (
+                    <a className="cal-link" href={deadlineCalendarLink(item)} target="_blank" rel="noopener noreferrer">
+                      <CalendarPlus size={13} /> Add to Google Calendar
+                    </a>
+                  )}
                 </span>
               </div>
             </>

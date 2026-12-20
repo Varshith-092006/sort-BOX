@@ -143,6 +143,7 @@ export function useUpdateItem() {
     onSuccess: (data, body) => {
       applyItemUpdate(qc, data.item);
       if (body.checked !== undefined || body.categoryId || body.newCategory) qc.invalidateQueries({ queryKey: ['sorting-stats'] });
+      if (body.picked !== undefined) qc.invalidateQueries({ queryKey: ['public-page'] });
       if (body.categoryId || body.newCategory || body.status) {
         refreshSidebar(qc);
         qc.invalidateQueries({ queryKey: ['items'] });
@@ -181,6 +182,8 @@ export function useBulk() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['items'] });
       qc.invalidateQueries({ queryKey: ['search'] });
+      qc.invalidateQueries({ queryKey: ['item'] });
+      qc.invalidateQueries({ queryKey: ['public-page'] });
       refreshSidebar(qc);
     },
   });
@@ -215,4 +218,17 @@ export function useApplications() {
 // Home: saved over a week ago and never opened.
 export function useForgotten() {
   return useQuery({ queryKey: ['items', 'forgotten'], queryFn: () => api.get('/forgotten'), staleTime: 5 * 60_000 });
+}
+
+// Smart folders. The folder view lives under ['items', ...] so it refreshes when items change.
+export function useFolders() {
+  return useQuery({ queryKey: ['folders'], queryFn: () => api.get('/folders'), staleTime: 60_000 });
+}
+
+export function useFolder(id) {
+  return useQuery({ queryKey: ['items', 'folder', id], queryFn: () => api.get(`/folders/${id}`), enabled: !!id });
+}
+
+export function useCalendarLink() {
+  return useQuery({ queryKey: ['calendar-link'], queryFn: () => api.get('/me/calendar') });
 }

@@ -9,6 +9,8 @@ import { useToast } from '../components/Toasts.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { ResumeSettings } from '../components/ResumeSettings.jsx';
 import { WhatsAppSettings } from '../components/WhatsAppSettings.jsx';
+import { CalendarSettings } from '../components/CalendarSettings.jsx';
+import { PublicPageSettings } from '../components/PublicPageSettings.jsx';
 
 // Who the user is (set at sign-up). Sortbox uses it to suggest categories that fit.
 function AboutYou({ user, onChange }) {
@@ -152,6 +154,10 @@ export function Settings() {
           ))}
         </div>
       </section>
+
+      <CalendarSettings />
+
+      <PublicPageSettings user={user} />
 
       <section className="panel" style={{ display: 'grid', gap: 12 }}>
         <b>Ways to save</b>

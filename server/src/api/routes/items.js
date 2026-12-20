@@ -14,6 +14,7 @@ import { upload, storeUpload } from '../upload.js';
 import { HttpError } from '../middleware/errors.js';
 import { whereToWatch } from '../../services/watch.js';
 import { matchResume } from '../../services/resumeMatch.js';
+import { explainItem, keyPointsFor } from '../../services/understand.js';
 
 const router = Router();
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
@@ -141,7 +142,7 @@ router.get('/', async (req, res) => {
 
 const bulkSchema = z.object({
   ids: z.array(objectId).min(1).max(200),
-  action: z.enum(['move', 'status', 'delete']),
+  action: z.enum(['move', 'status', 'delete', 'pin', 'unpin', 'pick', 'unpick']),
   categoryId: objectId.optional(),
   status: z.enum(STATUSES).optional(),
 });
@@ -155,6 +156,11 @@ router.post('/bulk', async (req, res) => {
     await deleteUploads(items);
     await Item.deleteMany({ _id: { $in: items.map((i) => i._id) } });
     items.forEach((i) => publishItemEvent({ userId: req.userId, type: 'item.deleted', itemId: String(i._id) }));
+  } else if (body.action === 'pin' || body.action === 'unpin') {
+    await Item.updateMany({ _id: { $in: items.map((i) => i._id) } }, { $set: { pinned: body.action === 'pin' } });
+  } else if (body.action === 'pick' || body.action === 'unpick') {
+    const on = body.action === 'pick';
+    await Item.updateMany({ _id: { $in: items.map((i) => i._id) } }, on ? { $set: { picked: true, pickedAt: new Date() } } : { $set: { picked: false }, $unset: { pickedAt: 1 } });
   } else if (body.action === 'status') {
     if (!body.status) throw new HttpError(400, 'status is required');
     await Item.updateMany({ _id: { $in: items.map((i) => i._id) } }, { $set: { status: body.status } });
@@ -230,6 +236,8 @@ const patchSchema = z.object({
   notDuplicate: z.literal(true).optional(),
   // Application tracker: Saved -> Applied -> Interview -> Offer / Rejected
   stage: z.enum(APPLICATION_STAGES).optional(),
+  // On the public "Sortbox picks" page or not.
+  picked: z.boolean().optional(),
 });
 
 router.patch('/:id', async (req, res) => {
@@ -251,6 +259,10 @@ router.patch('/:id', async (req, res) => {
   if (body.status) item.status = body.status;
   if (body.note !== undefined) item.input.userNote = body.note;
   if (body.pinned !== undefined) item.pinned = body.pinned;
+  if (body.picked !== undefined && body.picked !== item.picked) {
+    item.picked = body.picked;
+    item.pickedAt = body.picked ? new Date() : undefined;
+  }
   if (body.title) item.content.title = body.title;
   if (body.dismissHint) item.categoryHintName = null;
   if (body.notDuplicate) item.similarTo = undefined;
@@ -298,6 +310,25 @@ router.post('/:id/where-to-watch', async (req, res) => {
 router.post('/:id/match', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Item not found');
   const item = await matchResume(req.userId, req.params.id);
+  await item.populate(POPULATE);
+  res.json({ item: serializeItem(item) });
+});
+
+// "Explain simply" and "Key points" (made once, kept on the item; refresh=true makes them again).
+const refreshSchema = z.object({ refresh: z.boolean().optional() });
+
+router.post('/:id/explain', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Item not found');
+  const { refresh } = refreshSchema.parse(req.body || {});
+  const item = await explainItem(req.userId, req.params.id, { refresh });
+  await item.populate(POPULATE);
+  res.json({ item: serializeItem(item) });
+});
+
+router.post('/:id/key-points', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Item not found');
+  const { refresh } = refreshSchema.parse(req.body || {});
+  const item = await keyPointsFor(req.userId, req.params.id, { refresh });
   await item.populate(POPULATE);
   res.json({ item: serializeItem(item) });
 });

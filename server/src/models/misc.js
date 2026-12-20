@@ -29,6 +29,26 @@ const extractCacheSchema = new mongoose.Schema(
 );
 export const ExtractCache = mongoose.model('ExtractCache', extractCacheSchema);
 
+// Smart folder: a named topic ("Goa trip") that collects matching items from every
+// category, worked out again each time it is opened, so new saves join on their own.
+const smartFolderSchema = new mongoose.Schema(
+  {
+    userId: { type: ObjectId, required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    // What belongs in it, in the user's words. Used for the search.
+    about: { type: String, default: '', trim: true },
+    // "Not this one": items the user took out by hand.
+    excluded: { type: [ObjectId], default: [] },
+    // Added by hand even if the search would not find them.
+    included: { type: [ObjectId], default: [] },
+    // The AI's yes/no for each item it has looked at, so it is asked only once per item.
+    // Cleared when the name or description changes.
+    decisions: { type: [{ _id: false, itemId: ObjectId, fits: Boolean }], default: [] },
+  },
+  { timestamps: true },
+);
+export const SmartFolder = mongoose.model('SmartFolder', smartFolderSchema);
+
 const reminderSentSchema = new mongoose.Schema(
   {
     userId: { type: ObjectId, required: true },

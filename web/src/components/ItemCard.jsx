@@ -68,7 +68,7 @@ export function Thumb({ item, eager }) {
   );
 }
 
-function ItemCardInner({ item, eager, selected, checked, onOpen, onToggleCheck, onRetry, onSortMyself, onSwipeRight, onSwipeLeft }) {
+function ItemCardInner({ item, eager, selected, checked, selectMode, onOpen, onToggleCheck, onRetry, onSortMyself, onSwipeRight, onSwipeLeft }) {
   const [dx, setDx] = useState(0);
   const start = useRef(null);
   const isJob = JOB_TYPES.includes(item.ai?.type) && item.job;
@@ -126,7 +126,7 @@ function ItemCardInner({ item, eager, selected, checked, onOpen, onToggleCheck, 
           skipClick.current = false;
           return;
         }
-        if (e.shiftKey || e.metaKey || e.ctrlKey) onToggleCheck?.(item);
+        if (e.shiftKey || e.metaKey || e.ctrlKey || selectMode) onToggleCheck?.(item);
         else onOpen?.(item);
       }}
       onKeyDown={(e) => {
@@ -141,9 +141,9 @@ function ItemCardInner({ item, eager, selected, checked, onOpen, onToggleCheck, 
       aria-label={item.content?.title || 'Saved item'}
       data-item-id={item.id}
     >
-      {checked && (
-        <span className="card-check" aria-hidden="true">
-          <Check size={14} />
+      {(checked || selectMode) && (
+        <span className={`card-check${checked ? '' : ' empty'}`} aria-hidden="true">
+          {checked && <Check size={14} />}
         </span>
       )}
       <Thumb item={item} eager={eager} />

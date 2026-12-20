@@ -5,7 +5,7 @@ import { Item } from '../models/Item.js';
 import { config } from '../config.js';
 import { aiEnabled, chatJson } from '../ai/openrouter.js';
 import { parseModelJson } from '../ai/schema.js';
-import { extractContent } from '../extractors/index.js';
+import { fullText } from './itemText.js';
 import { HttpError } from '../api/middleware/errors.js';
 
 export const MAX_RECIPES = 12;
@@ -34,20 +34,8 @@ Reply with JSON only:
  "missing": [3]}`;
 
 async function recipeText(item) {
-  let text = item.content?.text || item.input?.text || '';
-  // Items saved before full text was kept: read the link again (once) and keep the text.
-  if (text.length < 200 && item.input?.kind === 'url') {
-    try {
-      const fresh = await extractContent(item);
-      if (fresh?.text && fresh.text.length > text.length) {
-        text = fresh.text;
-        await Item.updateOne({ _id: item._id }, { $set: { 'content.text': fresh.text.slice(0, 12000) } });
-      }
-    } catch {
-      // Keep what we have (summary, title).
-    }
-  }
-  return [item.content?.title, item.ai?.summary, item.input?.userNote, text || item.content?.textPreview].filter(Boolean).join('\n').slice(0, PER_RECIPE);
+  const text = await fullText(item);
+  return [item.content?.title, item.ai?.summary, item.input?.userNote, text].filter(Boolean).join('\n').slice(0, PER_RECIPE);
 }
 
 /** @returns {{ groups: [{ name, items: [{ name, qty, for: [itemId], pantry }] }], recipes: [{ id, title }], missing: [itemId] }} */
