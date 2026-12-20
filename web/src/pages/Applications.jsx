@@ -20,6 +20,13 @@ export const STAGES = [
 ];
 
 // Items without a stage: "Applied" status counts as applied, everything else as saved.
+// "Various – Various Government…" is worse than the post's own title.
+const VAGUE = /^(various|multiple|many|n\/?a|unknown|-)\b/i;
+const cardTitle = (i) =>
+  i.job?.role && i.job?.company && !VAGUE.test(i.job.role) && !VAGUE.test(i.job.company)
+    ? `${i.job.role} · ${i.job.company}`
+    : i.content.title || i.job?.role || 'Saved post';
+
 const stageOf = (i) => i.application?.stage || (i.status === 'applied' ? 'applied' : 'saved');
 
 export function Applications() {
@@ -40,7 +47,12 @@ export function Applications() {
     if (stageOf(item) === stage) return;
     // Show it in the new column straight away.
     qc.setQueryData(['items', 'applications'], (old) =>
-      old ? { ...old, items: old.items.map((i) => (i.id === item.id ? { ...i, application: { stage } } : i)) } : old,
+      old
+        ? {
+            ...old,
+            items: old.items.map((i) => (i.id === item.id ? { ...i, application: { stage } } : i)),
+          }
+        : old,
     );
     try {
       await api.patch(`/items/${item.id}`, { stage });
@@ -52,7 +64,7 @@ export function Applications() {
   };
 
   return (
-    <>
+    <div className="apps-page">
       <div className="list-head">
         <h1 className="page-title" style={{ flex: 1 }}>
           Applications
@@ -89,49 +101,53 @@ export function Applications() {
                 }}
               >
                 <div className="board-head">
-                  {label} <span className="muted">{col.length}</span>
+                  <span>{label}</span>
+                  <span className="board-count">{col.length}</span>
                 </div>
-                {col.map((i) => (
-                  <div
-                    key={i.id}
-                    className="board-card"
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', i.id);
-                      setDragging(i.id);
-                    }}
-                    onDragEnd={() => setDragging(null)}
-                    onClick={() => ui.selectItem(i.id)}
-                    tabIndex={0}
-                    data-item-id={i.id}
-                  >
-                    <div className="card-title">{[i.job?.role, i.job?.company].filter(Boolean).join(' – ') || i.content.title}</div>
-                    <div className="card-row">
-                      {TYPES[i.ai.type] && <span className="chip">{TYPES[i.ai.type]}</span>}
-                      {stage === 'saved' && <DeadlineChip deadline={i.job?.deadline} />}
-                      <MatchBadge match={i.match} />
-                    </div>
-                    {/* Phones can't drag: a small menu moves the card instead. */}
-                    <select
-                      className="select board-move"
-                      value={stage}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => move(i, e.target.value)}
-                      aria-label="Move to"
+                <div className="board-cards">
+                  {!col.length && <div className="board-empty">{dragging ? 'Drop here' : 'Drag a card here'}</div>}
+                  {col.map((i) => (
+                    <div
+                      key={i.id}
+                      className="board-card"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', i.id);
+                        setDragging(i.id);
+                      }}
+                      onDragEnd={() => setDragging(null)}
+                      onClick={() => ui.selectItem(i.id)}
+                      tabIndex={0}
+                      data-item-id={i.id}
                     >
-                      {STAGES.map(([s, l]) => (
-                        <option key={s} value={s}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
+                      <div className="board-title">{cardTitle(i)}</div>
+                      <div className="card-row">
+                        {TYPES[i.ai.type] && <span className="chip">{TYPES[i.ai.type]}</span>}
+                        {stage === 'saved' && <DeadlineChip deadline={i.job?.deadline} />}
+                        <MatchBadge match={i.match} />
+                      </div>
+                      {/* Phones can't drag: a small menu moves the card instead. */}
+                      <select
+                        className="select board-move"
+                        value={stage}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => move(i, e.target.value)}
+                        aria-label="Move to"
+                      >
+                        {STAGES.map(([s, l]) => (
+                          <option key={s} value={s}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
               </section>
             );
           })}
         </div>
       )}
-    </>
+    </div>
   );
 }

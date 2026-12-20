@@ -63,16 +63,24 @@ function Answer({ text, sources, onOpen }) {
 }
 
 function Sources({ sources, onOpen }) {
+  const [all, setAll] = useState(false);
   if (!sources.length) return null;
+  const shown = all ? sources : sources.slice(0, 3);
   return (
     <div className="sources">
-      {sources.map(({ n, item }) => (
+      <div className="section-label">From your saved items</div>
+      {shown.map(({ n, item }) => (
         <button key={item.id} className="source" onClick={() => onOpen(item.id)}>
           <span className="cite">{n}</span>
           <span className="source-title">{item.content.title || item.ai.summary || 'Saved item'}</span>
           <CategoryChip item={item} />
         </button>
       ))}
+      {sources.length > 3 && (
+        <button className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : `Show ${sources.length - 3} more`}
+        </button>
+      )}
     </div>
   );
 }
@@ -80,16 +88,23 @@ function Sources({ sources, onOpen }) {
 export function AskPage() {
   const ui = useUi();
   const { data: user } = useMe();
-  const [messages, setMessages] = useState([]); // { role, content, sources?, followUps?, offline? }
+  const [messages, setMessages] = useState([]); // { role, content, sources?, followUps? }
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const endRef = useRef(null);
+  const scrollRef = useRef(null);
+  const lastRef = useRef(null);
   const inputRef = useRef(null);
 
+  // New question: scroll to the bottom. New answer: show its first line, not its end.
   useEffect(() => {
-    // Braces matter: newer browsers return a Promise from scrollIntoView.
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const last = messages[messages.length - 1];
+    if (busy || last?.role === 'user') {
+      const el = scrollRef.current;
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else if (last) {
+      lastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }, [messages, busy]);
 
   const send = async (text) => {
@@ -97,7 +112,10 @@ export function AskPage() {
     if (q.length < 2 || busy) return;
     setQuestion('');
     setError('');
-    const history = messages.map((m) => ({ role: m.role, content: m.content || '' }));
+    const history = messages.map((m) => ({
+      role: m.role,
+      content: m.content || '',
+    }));
     setMessages((m) => [...m, { role: 'user', content: q }]);
     setBusy(true);
     try {
@@ -122,10 +140,11 @@ export function AskPage() {
   };
 
   const last = messages[messages.length - 1];
+  const suggestions = !messages.length ? starters(user) : !busy && last?.role === 'assistant' ? last.followUps || [] : [];
 
   return (
     <div className="ask">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <div className="ask-head">
         <h1 className="page-title">Ask Sortbox</h1>
         {messages.length > 0 && (
           <button className="btn btn-ghost btn-sm" onClick={() => setMessages([])}>
@@ -134,81 +153,81 @@ export function AskPage() {
         )}
       </div>
 
-      {!messages.length && (
-        <div className="empty" style={{ textAlign: 'left' }}>
-          <b>
-            <MessageCircleQuestion size={16} style={{ verticalAlign: '-3px' }} /> Ask anything about what you saved.
-          </b>
-          <p className="muted">
-            Answers come only from your own saved items, with numbers like <span className="cite">1</span> that open the item, so you can
-            check every answer.
-          </p>
-          <div className="card-row">
-            {starters(user).map((s) => (
-              <button key={s} className="filter-chip" onClick={() => send(s)}>
-                {s}
-              </button>
-            ))}
+      <div className="chat-scroll" ref={scrollRef}>
+        {!messages.length && (
+          <div className="ask-intro">
+            <MessageCircleQuestion size={28} />
+            <b>Ask anything about what you saved</b>
+            <p className="muted">
+              Answers come only from your own saved items. Each one lists the items it used, so you can open and check them.
+            </p>
           </div>
+        )}
+        <div className="chat">
+          {messages.map((m, i) =>
+            m.role === 'user' ? (
+              <div key={i} className="bubble bubble-user">
+                {m.content}
+              </div>
+            ) : (
+              <div key={i} ref={i === messages.length - 1 ? lastRef : null} className="bubble bubble-ai">
+                <Answer text={m.content} sources={m.sources || []} onOpen={ui.selectItem} />
+                <Sources sources={m.sources || []} onOpen={ui.selectItem} />
+              </div>
+            ),
+          )}
+          {busy && (
+            <div className="bubble bubble-ai">
+              <span className="typing" aria-label="Thinking">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="muted" style={{ fontSize: 13 }}>
+                Looking through your saved items…
+              </span>
+            </div>
+          )}
+          {error && (
+            <p className="error-text" role="alert">
+              {error}
+            </p>
+          )}
         </div>
-      )}
+      </div>
 
-      <div className="chat">
-        {messages.map((m, i) =>
-          m.role === 'user' ? (
-            <div key={i} className="bubble bubble-user">
-              {m.content}
-            </div>
-          ) : (
-            <div key={i} className="bubble bubble-ai">
-              <Answer text={m.content} sources={m.sources || []} onOpen={ui.selectItem} />
-              <Sources sources={m.sources || []} onOpen={ui.selectItem} />
-            </div>
-          ),
-        )}
-        {busy && (
-          <div className="bubble bubble-ai">
-            <span className="muted">Looking through your saved items…</span>
-          </div>
-        )}
-        {!busy && last?.role === 'assistant' && last.followUps?.length > 0 && (
-          <div className="card-row">
-            {last.followUps.map((f) => (
+      <div className="composer">
+        {suggestions.length > 0 && (
+          <div className="suggestions">
+            {suggestions.map((f) => (
               <button key={f} className="filter-chip" onClick={() => send(f)}>
                 {f}
               </button>
             ))}
           </div>
         )}
-        {error && (
-          <p className="error-text" role="alert">
-            {error}
-          </p>
-        )}
-        <div ref={endRef} />
+        <form
+          className="ask-box"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <input
+            ref={inputRef}
+            className="input"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask about anything you saved…"
+            aria-label="Your question"
+            maxLength={500}
+            autoFocus
+          />
+          <button className="btn btn-primary" disabled={busy || question.trim().length < 2} aria-label="Ask">
+            <ArrowUp size={16} />
+          </button>
+        </form>
       </div>
-
-      <form
-        className="ask-box"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        <input
-          ref={inputRef}
-          className="input"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask about anything you saved…"
-          aria-label="Your question"
-          maxLength={500}
-          autoFocus
-        />
-        <button className="btn btn-primary" disabled={busy || question.trim().length < 2} aria-label="Ask">
-          <ArrowUp size={16} />
-        </button>
-      </form>
     </div>
   );
 }
